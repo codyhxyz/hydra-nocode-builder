@@ -30,8 +30,9 @@ for (const { file, width, height } of PICTURES) await withApp(
           #social div { border: 5px solid #000; border-radius: 22px; color: #000; padding: 20px 44px 26px 36px; font-variation-settings: 'CASL' 1; }
           #social .name { background: var(--source); font-size: 118px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
           #social .line { background: var(--geometry); font-size: 44px; font-weight: 700; line-height: 1.2; margin-top: -5px; }
+          #social .live { background: var(--color); }
         </style>
-        <div id="social"><div class="name">Hydra blocks</div><div class="line">Snap blocks together, play the picture</div></div>`,
+        <div id="social"><div class="name">Hydra blocks</div><div class="line">Snap together a modular video synth</div><div class="line live">Play it live</div></div>`,
       )
     })
     await page.evaluate(() => document.fonts.ready)

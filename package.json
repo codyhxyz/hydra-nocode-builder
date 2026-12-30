@@ -2,7 +2,7 @@
   "name": "hydra-nocode-builder",
   "version": "0.1.0",
   "private": true,
-  "description": "Snap blocks together, get a live Hydra sketch",
+  "description": "A no-code modular video synth, built on Hydra",
   "license": "AGPL-3.0-only",
   "repository": "github:codyhxyz/hydra-nocode-builder",
   "type": "module",

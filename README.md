@@ -1,6 +1,8 @@
 # Hydra blocks
 
-Snap blocks together and get a live [Hydra](https://hydra.ojack.xyz) sketch, then play it with sliders, pads or a MIDI controller.
+**Snap together a modular video synth. Play it live.**
+
+[Hydra](https://hydra.ojack.xyz) is the video synth that artists live-code on stage. Here its 50 modules are blocks, and there is no code to write. Run an oscillator into a kaleidoscope, let noise bend your webcam, feed the picture back into itself, then perform it all on sliders, pads or a MIDI controller.
 
 **[hydra-blocks.codyh.xyz](https://hydra-blocks.codyh.xyz)**
 
