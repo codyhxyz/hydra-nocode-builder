@@ -83,7 +83,8 @@ await withApp(async (app: App) => {
     await page.mouse.down()
     await page.mouse.move(sides.x + 60, sides.y, { steps: 6 })
     await page.mouse.up()
-    assert.match(await code(), /\.kaleid\((9|10)\)/)
+    // 60 pixels of a box this wide, on an axis from 1 to 24.
+    assert.match(await code(), new RegExp(`\\.kaleid\\(${Math.round(4 + (60 / sides.width) * 23)}\\)`))
     assert((await difference(before, await picture())) > 0.1)
   })
 
@@ -352,19 +353,91 @@ await withApp(async (app: App) => {
     assert(most > 0.02, `the beeps moved the picture by ${most}`)
   })
 
-  await step('a sideways swipe turns a number, and scrolling past it does not', async () => {
+  /** Where the bar of a number ends, in pixels from the left edge of its box. */
+  const barOf = (selector: string) =>
+    page.locator(selector).first().evaluate((box) => {
+      const bar = box.querySelector('.number-fill')?.getBoundingClientRect()
+      return bar ? bar.right - bar.left : -1
+    })
+  const ANGLE = '[data-stacks] [aria-label="rotate"] [data-number]'
+  /** The first number of the code's rotate. */
+  const angle = async () => Number(/rotate\((-?[\d.]+)/.exec(await code())?.[1])
+
+  await step('the bar of a number goes exactly as far as the pointer, and stops at the ends', async () => {
+    await goto(hashOf(SKETCH))
+    const box = await centre(ANGLE)
+    const from = await barOf(ANGLE)
+    await page.mouse.move(box.left + 20, box.y)
+    await page.mouse.down()
+    for (const by of [10, 25, 40, -15]) {
+      await page.mouse.move(box.left + 20 + by, box.y + 9)
+      await settle()
+      const went = (await barOf(ANGLE)) - from
+      assert(Math.abs(went - by) < 0.6, `the bar went ${went} for ${by}`)
+    }
+    await page.mouse.move(box.left + box.width + 300, box.y)
+    await settle()
+    assert.equal(await angle(), 3.14)
+    // Back over the end by 30: the bar is where it would be had there been no end.
+    await page.mouse.move(box.left + 20 + (box.width - from) - 30, box.y)
+    await settle()
+    const back = await barOf(ANGLE)
+    assert(Math.abs(back - (box.width - 30)) < 0.6, `${back} of ${box.width}`)
+    await page.mouse.up()
+  })
+
+  await step('dragging down over a number leaves it alone', async () => {
+    const before = await code()
+    const box = await centre(ANGLE)
+    await page.mouse.move(box.x, box.y)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 4, box.y + 60, { steps: 5 })
+    await page.mouse.up()
+    assert.equal(await code(), before)
+    assert.equal(await page.locator('.number-input').count(), 0)
+  })
+
+  await step('a number typed far out can be dragged back from where it stands', async () => {
+    await goto(hashOf(SKETCH.replace('rotate(0.4)', 'rotate(24.44)')))
+    const box = await centre(ANGLE)
+    assert(Math.abs((await barOf(ANGLE)) - box.width) < 0.6)
+    await page.mouse.move(box.x, box.y)
+    await page.mouse.down()
+    await page.mouse.move(box.x - 40, box.y, { steps: 4 })
+    await settle()
+    assert(Math.abs((await barOf(ANGLE)) - (box.width - 40)) < 0.6)
+    await page.mouse.up()
+  })
+
+  await step('a swipe moves the bar with the fingers, and scrolling past does not', async () => {
     await goto(hashOf(SKETCH))
     const before = await code()
-    const angle = await centre('[data-stacks] [aria-label="rotate"] [data-number]')
-    await page.mouse.move(angle.x, angle.y)
+    const from = await barOf(ANGLE)
+    const box = await centre(ANGLE)
+    await page.mouse.move(box.x, box.y)
     await page.mouse.wheel(0, 60)
-    await settle()
+    await page.waitForTimeout(500) // The end of that scroll.
     assert.equal(await code(), before)
-    for (let i = 0; i < 6; i++) await page.mouse.wheel(12, 0)
+    // Fingers to the right, on a trackpad that scrolls the way they go.
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(-6, 0)
     await settle()
-    assert.notEqual(await code(), before)
+    const went = (await barOf(ANGLE)) - from
+    assert(Math.abs(went - 36) < 0.6, `the bar went ${went} for 36`)
+    await page.waitForTimeout(500)
     await page.keyboard.press('ControlOrMeta+z')
     assert.equal(await code(), before, 'one undo takes back the whole swipe')
+    // The trackpad goes on by itself after the fingers are gone, and the browser says so.
+    await page.locator(ANGLE).first().evaluate(async (element) => {
+      const send = async (deltaX: number, momentum: boolean) => {
+        element.dispatchEvent(new WheelEvent('wheel', { deltaX, momentum, bubbles: true, cancelable: true } as WheelEventInit))
+        await new Promise((done) => setTimeout(done, 16))
+      }
+      for (const by of [4, 8, 8]) await send(by, false)
+      for (let by = 40; by > 1; by *= 0.9) await send(by, true)
+    })
+    await settle()
+    const left = (await barOf(ANGLE)) - from
+    assert(Math.abs(left + 20) < 0.6, `the bar went ${left} for -20`)
   })
 
   await step('hidden blocks leave only the picture, and saving still works', async () => {

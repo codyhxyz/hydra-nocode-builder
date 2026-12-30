@@ -88,8 +88,7 @@ const KEYS: [string, string][] = [
   ['F', 'Full screen'],
 ]
 const POINTER: [string, string][] = [
-  ['Drag a number', 'Up or right raises it. ⇧ faster, ⌥ finer'],
-  ['Swipe sideways on a number', 'Changes it'],
+  ['Drag or swipe across a number', 'Changes it. ⇧ faster, ⌥ finer'],
   ['⇧ drag a block', 'Takes everything beneath along'],
   ['⌥ drag a block', 'Copies it'],
   ['Drag a block onto the bars', 'Removes it'],

@@ -27,7 +27,8 @@
     "acorn": "^8.19.2",
     "hydra-synth": "1.4.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "wheel-gestures": "^2.3.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

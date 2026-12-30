@@ -8,7 +8,7 @@ Snap blocks together and get a live [Hydra](https://hydra.ojack.xyz) sketch, the
 
 ## Use
 
-- **Build:** drag blocks from the tray, or click them. Drag sideways on a number to turn it.
+- **Build:** drag blocks from the tray, or click them. Drag or swipe across a number to change it.
 - **Start from something:** Sketches has 12 starters and Hydra's own 58 examples, with their artists. Surprise me makes a new one.
 - **Perform:** point at a number or a block's light and click the mark that appears. It is now on a slider or a pad. P shows only the picture and those controls. [More on performing and MIDI](docs/perform.md)
 - **Take it along:** the code beside the picture is real Hydra code. Copy it, share it as a link, or paste other Hydra code in.
