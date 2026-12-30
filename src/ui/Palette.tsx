@@ -230,11 +230,16 @@ function Scope({ value }: { value: Value }) {
     const context = canvas.current?.getContext('2d')
     if (!context) return
     const { width, height } = context.canvas
-    const trail: number[] = []
+    // Its own clock, so it runs even when the sketch's is stopped.
+    const at = (seconds: number) => {
+      const level = now(value, seconds)
+      return value.kind === 'climb' ? level - Math.floor(level) : level
+    }
+    const start = performance.now() / 1000
+    const trail = Array.from({ length: width / 2 }, (_, i) => at(start + (i - width / 2) / 60))
     const draw = () => {
-      const level = now(value, performance.now() / 1000) // Runs even when the sketch's own clock is stopped.
-      trail.push(value.kind === 'climb' ? level - Math.floor(level) : level)
-      if (trail.length > width / 2) trail.shift()
+      trail.push(at(performance.now() / 1000))
+      trail.shift()
       context.clearRect(0, 0, width, height)
       context.beginPath()
       trail.forEach((v, i) => {

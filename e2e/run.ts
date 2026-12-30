@@ -348,13 +348,12 @@ await withApp(async (app: App) => {
     await drag(await centre('[data-tile="sound"]'), await centre('[data-stacks] [aria-label="rotate"] [data-slot]'))
     assert.match(await code(), /a\.fft\[0\]/)
     await page.locator('.mover .problem', { hasText: 'Not allowed' }).waitFor()
-    const silent = await picture()
     await page.getByRole('button', { name: 'Start microphone' }).click()
     await page.getByRole('button', { name: 'Start microphone' }).waitFor({ state: 'detached' })
-    // Chromium's made-up microphone beeps once a second.
-    let most = 0
-    for (let i = 0; i < 12; i++) most = Math.max(most, await difference(silent, await picture()))
-    assert(most > 0.02, `the beeps moved ${most} of the picture`)
+    // Chromium's made-up microphone gives a short beep once a second, which screenshots can miss.
+    const { light, most } = await watchPicture(page, 3000)
+    assert(light > 0.1, 'the picture is black')
+    assert(most > 0.02, `the beeps moved the picture by ${most}`)
   })
 
   await step('a sideways swipe turns a number, and scrolling past it does not', async () => {
@@ -435,4 +434,37 @@ function brightness({ page }: App, png: string): Promise<{ mean: number; spread:
     const n = p.length / 4
     return { mean: sum / n, spread: Math.sqrt(Math.max(0, square / n - (sum / n) ** 2)) }
   }, png)
+}
+
+/** Looks at every frame for a while: the average brightness, and the most any frame differed from the first. */
+function watchPicture(page: App['page'], milliseconds: number): Promise<{ light: number; most: number }> {
+  return page.evaluate(
+    (length) =>
+      new Promise<{ light: number; most: number }>((resolve) => {
+        const canvas = document.querySelector('#picture') as HTMLCanvasElement
+        const context = new OffscreenCanvas(64, 36).getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D
+        const look = () => {
+          context.drawImage(canvas, 0, 0, 64, 36)
+          return context.getImageData(0, 0, 64, 36).data
+        }
+        const mean = (of: (i: number) => number, data: Uint8ClampedArray) => data.reduce((sum, _, i) => (i % 4 === 3 ? sum : sum + of(i)), 0) / (64 * 36 * 3 * 255)
+        let first: Uint8ClampedArray | null = null
+        let light = 0
+        let most = 0
+        const start = performance.now()
+        const frame = () => {
+          const data = look()
+          if (!first) {
+            first = data
+            light = mean((i) => data[i] ?? 0, data)
+          }
+          const before = first
+          most = Math.max(most, mean((i) => Math.abs((data[i] ?? 0) - (before[i] ?? 0)), data))
+          if (performance.now() - start < length) requestAnimationFrame(frame)
+          else resolve({ light, most })
+        }
+        requestAnimationFrame(frame)
+      }),
+    milliseconds,
+  )
 }

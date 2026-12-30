@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs'
 import hydraFunctions from 'hydra-synth/src/glsl/glsl-functions.js'
 import { describe, expect, test } from 'vitest'
 import { CATALOGUE, UNUSABLE } from '../src/core/catalogue.ts'
@@ -23,6 +24,10 @@ describe('starters', () => {
     roundTrips(code)
     expect(toCode(read(code)).trim()).toBe(code.trim())
   })
+})
+
+test('every starter has its picture, and there are no others', () => {
+  expect(readdirSync(new URL('../public/starters/', import.meta.url)).sort()).toEqual(STARTERS.map(({ id }) => `${id}.jpg`).sort())
 })
 
 describe('every Hydra function', () => {
