@@ -101,7 +101,8 @@ function Help() {
       </div>
       <p className="credits">
         The picture is made by <a href="https://hydra.ojack.xyz" target="_blank" rel="noreferrer">Hydra</a>, the video synth by Olivia Jack and contributors. This app and hydra-synth are free software under the{' '}
-        <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noreferrer">GNU AGPL 3.0</a>.
+        <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noreferrer">GNU AGPL 3.0</a>. This app's code is on{' '}
+        <a href="https://github.com/codyhxyz/hydra-nocode-builder" target="_blank" rel="noreferrer">GitHub</a>.
       </p>
     </Dialog>
   )

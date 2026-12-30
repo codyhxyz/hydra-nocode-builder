@@ -39,11 +39,13 @@ Of the 58 example sketches in Hydra's own repository, 51 convert to the same pic
 
 **The picture fills the window.** Blocks and code lie on it. Removing the last stack leaves a plain `osc`, so it is never blank.
 
-**Blocks are chosen by looking.** Every palette block is drawn working on the picture that is on screen. Every block in a stack shows the picture up to that step. While a block is dragged, the picture and the code already show the drop.
+**Blocks are chosen by looking.** Every palette block is drawn working on the stack it would go into. Every block in a stack shows the picture up to that step. While a block is dragged, the picture and the code already show the drop.
 
 **Colors come from a television test card**, one bar for each kind: grey output, yellow source, cyan geometry, green blend, magenta color, red modulate, blue number.
 
 **Hydra's names stay on the blocks**, so what is learned here works in Hydra. Settings have plainer names, and search knows everyday words: "mirror" finds `kaleid`.
+
+**An output says how to see it.** Each stack ends in Show and, except for o0, Mix into o0, which adds a `blend` of `src(o1)`. Show all is Hydra's `render()`.
 
 **New blocks start at numbers that show something.** Hydra's defaults often do nothing visible. The palette preview uses the same numbers.
 

@@ -4,7 +4,7 @@ import { defOf } from '../core/catalogue.ts'
 import { copyBlock, copyChain, freeOutput, updateBlock } from '../core/edit.ts'
 import { isLive, OUTPUTS, SOURCES, isSource, type Block, type Chain, type OutputId, type SourceId, type SourceInit, type TextureId } from '../core/program.ts'
 import { asksFirst } from '../render/media.ts'
-import { addStack, removeBlock, setSource, show, toggleBlock } from './actions.ts'
+import { addStack, mixInto, removeBlock, setSource, show, toggleBlock, uses } from './actions.ts'
 import { press } from './drag.ts'
 import { media } from './engine.ts'
 import { NumberField } from './NumberField.tsx'
@@ -18,6 +18,7 @@ export function Stacks() {
   const free = freeOutput(program)
   const carriesChain = useStore((s) => s.drag?.payload.kind === 'chain')
   const aimed = useStore((s) => s.drag?.target?.kind === 'output')
+  const several = Object.keys(program.outputs).length > 1
   return (
     <section className="stacks" data-stacks aria-label="Blocks">
       {OUTPUTS.map((out) => {
@@ -26,16 +27,23 @@ export function Stacks() {
           chain && (
             <div className="output-stack" key={out}>
               <Stack chain={chain} output={out} />
-              <Base output={out} alone={Object.keys(program.outputs).length === 1} />
+              <Base output={out} alone={!several} />
             </div>
           )
         )
       })}
-      {free && (
-        <button type="button" className={`new-stack${carriesChain ? ' waiting' : ''}${aimed ? ' aimed' : ''}`} data-new-stack={free} onClick={() => addStack(free)}>
-          + {free}
-        </button>
-      )}
+      <div className="stack-keys">
+        {free && (
+          <button type="button" className={`new-stack${carriesChain ? ' waiting' : ''}${aimed ? ' aimed' : ''}`} data-new-stack={free} onClick={() => addStack(free)}>
+            + {free}
+          </button>
+        )}
+        {several && (
+          <button type="button" className="show-key" aria-pressed={program.shown === 'all'} onClick={() => show('all')}>
+            {program.shown === 'all' ? 'Showing all' : 'Show all'}
+          </button>
+        )}
+      </div>
     </section>
   )
 }
@@ -55,13 +63,19 @@ export function Stack({ chain, output, still = false }: { chain: Chain; output: 
 function Base({ output, alone }: { output: OutputId; alone: boolean }) {
   const shown = useStore((s) => s.program.shown)
   const hovered = useStore((s) => s.hovered === output)
+  const mixable = useStore(({ program: { outputs } }) => output !== 'o0' && outputs.o0 !== undefined && !uses(outputs.o0, output))
   return (
     <div className={`block base${hovered ? ' hovered' : ''}`} onPointerEnter={() => setState({ hovered: output })} onPointerLeave={() => setState({ hovered: null })}>
       <Outline form="base" />
       <span className="block-name">{output}</span>
       {(!alone || shown !== output) && (
-        <button type="button" className="on-screen" aria-pressed={shown === output} onClick={() => show(output)}>
-          On screen
+        <button type="button" className="show-key" aria-pressed={shown === output} onClick={() => show(output)}>
+          {shown === output ? 'Showing' : `Show ${output}`}
+        </button>
+      )}
+      {mixable && (
+        <button type="button" className="show-key" onClick={() => mixInto('o0', output)}>
+          Mix into o0
         </button>
       )}
     </div>

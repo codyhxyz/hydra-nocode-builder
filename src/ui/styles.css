@@ -348,16 +348,33 @@ button {
   padding: 7px 10px 5px 14px;
   cursor: default;
 }
-.on-screen {
+.show-key {
   position: relative;
-  margin-left: auto;
   border: 2px solid #000;
   border-radius: 20px;
   background: transparent;
   padding: 0 10px;
   font-weight: 600;
 }
-.on-screen[aria-pressed='true'] {
+.show-key[aria-pressed='true'] {
+  background: #000;
+  color: #fff;
+}
+.base .block-name {
+  margin-right: auto;
+}
+.stack-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.stack-keys .show-key {
+  background: var(--output);
+  color: #000;
+  padding: 3px 12px;
+}
+.stack-keys .show-key[aria-pressed='true'] {
   background: #000;
   color: #fff;
 }
@@ -790,7 +807,7 @@ button {
   background: #fff;
 }
 .monitor[aria-pressed='true'] .tile-name::after {
-  content: ' on screen';
+  content: ' showing';
   font-weight: 500;
 }
 .unused {

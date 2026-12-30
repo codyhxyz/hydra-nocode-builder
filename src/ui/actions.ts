@@ -1,14 +1,14 @@
 // What a person can do, shared by the mouse, the keyboard and the palette.
 import { defOf } from '../core/catalogue.ts'
 import { toCode } from '../core/codegen.ts'
-import { drop, duplicate, find, freeOutput, freeSource, nudge, program as read, remove, setArg, updateBlock, type Payload, type Target } from '../core/edit.ts'
+import { containsBlock, drop, duplicate, find, freeOutput, freeSource, nudge, program as read, remove, setArg, updateBlock, type Payload, type Target } from '../core/edit.ts'
 import { hydraLink, shareLink } from '../core/links.ts'
 import { freshBlock, rangeOf } from '../core/looks.ts'
-import { makeChain, tidy, type Block, type MoverKind, type OutputId, type Program, type SourceId, type SourceInit, type Value } from '../core/program.ts'
+import { blocksOf, chainsWithin, makeBlock, makeChain, num, OUTPUTS, tidy, type Block, type Chain, type MoverKind, type OutputId, type Program, type SourceId, type SourceInit, type Value } from '../core/program.ts'
 import { moverAround, restingValue } from '../core/values.ts'
 import { asksFirst } from '../render/media.ts'
 import { media, snapshot } from './engine.ts'
-import { afterEdit, change, getState, newGesture, notify, save, setState } from './store.ts'
+import { afterEdit, change, getState, newGesture, notify, save, setState, type State } from './store.ts'
 
 /** The mover a slot gets, set around the number that is there. */
 export function moverForSlot(kind: MoverKind, block: Block, index: number): Value {
@@ -77,6 +77,18 @@ export function shownChain(program: Program) {
   return chain
 }
 
+/** The output a click in the palette works on, so the palette can preview that one. */
+export function workingOutput({ program, selected }: State): OutputId {
+  const holding = (test: (chain: Chain, out: OutputId) => boolean) =>
+    OUTPUTS.find((out) => {
+      const chain = program.outputs[out]
+      return chain !== undefined && test(chain, out)
+    })
+  const at = (selected && holding((chain) => containsBlock(chain, selected))) || holding((_, out) => program.shown === 'all' || program.shown === out)
+  if (!at) throw new Error('nothing is shown')
+  return at
+}
+
 export function removeBlock(id: string): void {
   const { program } = getState()
   const at = find(program, id)
@@ -130,9 +142,25 @@ export function putMoverIn(kind: MoverKind, block: string, index: number): void 
 
 export function show(output: OutputId | 'all'): void {
   const { program } = getState()
+  if (program.shown === output) return
   newGesture()
   if (output === 'all' || program.outputs[output]) return change({ ...program, shown: output }, { patch: afterEdit() })
   addStack(output)
+}
+
+/** Whether a stack already has another output's picture somewhere in it. */
+export const uses = (chain: Chain, output: OutputId): boolean => [...chainsWithin(chain)].some((c) => blocksOf(c).some((block) => block.texture === output))
+
+/** Puts one output's picture over another's, half and half, and shows the result. */
+export function mixInto(into: OutputId, from: OutputId): void {
+  const { program } = getState()
+  const chain = program.outputs[into]
+  if (!chain) throw new Error(`${into} has no stack`)
+  const block = makeBlock('blend', { args: [num(0.5)], input: makeChain(makeBlock('src', { texture: from })) })
+  const after = chain.transforms.at(-1) ?? chain.source
+  newGesture()
+  const mixed = dropped(program, { kind: 'transforms', blocks: [block] }, { kind: 'gap', chain: chain.id, after: after.id }, null)
+  change({ ...mixed, shown: into }, { patch: { selected: block.id, ...afterEdit() } })
 }
 
 /** Starts another stack, on the given output or the first free one. */

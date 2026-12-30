@@ -4,6 +4,7 @@
   "private": true,
   "description": "Snap blocks together, get a live Hydra sketch",
   "license": "AGPL-3.0-only",
+  "repository": "github:codyhxyz/hydra-nocode-builder",
   "type": "module",
   "engines": {
     "node": ">=22"

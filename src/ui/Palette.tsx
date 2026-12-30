@@ -1,5 +1,5 @@
-// Every block there is, as small live pictures. Transforms are shown working on the picture on
-// screen, so a block is chosen by what it would do.
+// Every block there is, as small live pictures. Transforms are shown working on the stack
+// they would go into, so a block is chosen by what it would do.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { CATALOGUE, type Kind } from '../core/catalogue.ts'
 import { copyBlock, type Payload } from '../core/edit.ts'
@@ -7,7 +7,7 @@ import { parseFormula } from '../core/formula.ts'
 import { freshBlock, WORDS } from '../core/looks.ts'
 import { makeBlock, makeChain, OUTPUTS, type Block, type Chain, type MoverKind, type OutputId, type SourceInit, type Value } from '../core/program.ts'
 import { TEST_CARD } from '../core/testcard.ts'
-import { place, show } from './actions.ts'
+import { place, show, workingOutput } from './actions.ts'
 import { press } from './drag.ts'
 import { eachFrame, now } from './engine.ts'
 import { NumberField } from './NumberField.tsx'
@@ -196,13 +196,13 @@ export function Palette() {
 }
 
 function TileView({ tile }: { tile: Tile }) {
-  const shown = useStore((s) => (s.program.shown === 'all' ? 'o0' : s.program.shown))
+  const output = useStore(workingOutput)
   const { face } = tile
   const block = 'block' in face ? face.block : null
   const chain = useMemo<Chain | null>(() => {
     if (!block) return null
-    return tile.group === 'source' ? makeChain(block) : makeChain(makeBlock('src', { texture: shown }), [block])
-  }, [block, shown, tile.group])
+    return tile.group === 'source' ? makeChain(block) : makeChain(makeBlock('src', { texture: output }), [block])
+  }, [block, output, tile.group])
 
   const down = (event: PointerEvent<HTMLButtonElement>) => press(event, () => ({ payload: tile.payload(), from: null, offset: { x: 36, y: 16 } }), () => place(tile.payload()))
   return (
@@ -215,7 +215,7 @@ function TileView({ tile }: { tile: Tile }) {
       // Presses are handled above. This is for the keyboard, which clicks without a pointer.
       onClick={(event) => event.detail === 0 && place(tile.payload())}
     >
-      {chain && <Thumb chain={chain} output={shown} />}
+      {chain && <Thumb chain={chain} output={output} />}
       {'mover' in face && <Scope value={face.mover} />}
       {'word' in face && <Glyph word={face.word} />}
       <span className={`tile-name${tile.name.length > 13 ? ' long' : ''}`}>{tile.name}</span>
