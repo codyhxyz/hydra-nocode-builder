@@ -20,6 +20,7 @@
     "check": "npm run lint && npm run test && npm run build",
     "starters": "vite build && node --experimental-strip-types scripts/starter-pictures.ts",
     "film": "vite build && node --experimental-strip-types scripts/film.ts && node --experimental-strip-types scripts/social.ts",
+    "promo": "vite build && node --experimental-strip-types scripts/promo.ts",
     "deploy": "npm run check && npx wrangler@4 deploy"
   },
   "dependencies": {

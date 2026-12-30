@@ -67,3 +67,4 @@ TypeScript 7 does the type checking. `typescript` is an alias for version 6, bec
 | `npm run starters` | retakes the pictures of the starter sketches |
 | `npm run deploy` | checks and builds, then uploads `dist/` to Cloudflare. For a copy of your own, change the address in `wrangler.toml`, `index.html`, `public/robots.txt` and `public/sitemap.xml` |
 | `npm run film` | films `docs/demo.gif` and draws `docs/social.png`. Needs ffmpeg |
+| `npm run promo` | films the promo with its music in three formats, and its pictures, into `promo/`. Needs ffmpeg and [uv](https://docs.astral.sh/uv/) |
