@@ -27,7 +27,7 @@ export async function rigMidi(page: Page): Promise<void> {
         name,
         state: 'connected',
         connection: 'closed',
-        onmidimessage: null as ((event: { data: Uint8Array }) => void) | null,
+        onmidimessage: null as ((event: { data: Uint8Array; timeStamp: number }) => void) | null,
         async open() {
           this.connection = 'open'
           return this
@@ -50,7 +50,7 @@ export async function rigMidi(page: Page): Promise<void> {
         access.dispatchEvent(new Event('statechange'))
       },
       send(name, messages) {
-        for (const bytes of messages) named(name).onmidimessage?.({ data: new Uint8Array(bytes) })
+        for (const bytes of messages) named(name).onmidimessage?.({ data: new Uint8Array(bytes), timeStamp: performance.now() })
       },
     }
     const ask =

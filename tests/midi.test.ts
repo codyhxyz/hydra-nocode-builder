@@ -9,7 +9,9 @@ test('reads control changes and notes, and nothing else', () => {
   expect(readMessage([0x99, 36, 90])).toEqual({ kind: 'note', channel: 10, number: 36, value: 90 })
   expect(readMessage([0x89, 36, 64])).toEqual({ kind: 'note', channel: 10, number: 36, value: 0 })
   expect(readMessage([0x99, 36, 0])?.value).toBe(0)
-  for (const other of [[0xf8], [0xfe], [0xe0, 0, 64], [0xc0, 5], [0xd0, 5], [0xb0, 123, 0], [0xf0, 1, 2, 0xf7], []]) expect(readMessage(other)).toBeNull()
+  expect(readMessage([0xe2, 0x7f, 0x7f])).toEqual({ kind: 'bend', channel: 3, number: 0, value: 127 })
+  expect(readMessage([0xe0, 0, 0x40])?.value).toBeCloseTo(63.5, 1)
+  for (const other of [[0xf8], [0xfe], [0xc0, 5], [0xd0, 5], [0xb0, 123, 0], [0xf0, 1, 2, 0xf7], []]) expect(readMessage(other)).toBeNull()
 })
 
 describe('the desk', () => {
@@ -24,7 +26,7 @@ describe('the desk', () => {
     expect(boundTo(desk, cc(2, 'A', 3))).toBeUndefined()
     expect(unbind(desk, 'slider 2')).toEqual([])
   })
-  test('names show the channel only when it is not the first', () => expect([cc(7), note(36, 'A', 10)].map(nameOf)).toEqual(['CC 7', 'Note 36 ch 10']))
+  test('names show the channel only when it is not the first', () => expect([cc(7), note(36, 'A', 10), { device: 'A', kind: 'bend', channel: 2, number: 0 } as Knob].map(nameOf)).toEqual(['CC 7', 'Note 36 ch 10', 'Bend ch 2']))
 })
 
 describe('learning', () => {

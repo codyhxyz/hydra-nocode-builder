@@ -1,8 +1,9 @@
 // The controllers that are plugged in. Asking for them is only ever done after a click or key press.
-import { bind, boundTo, keyOf, learned, PRESSED, readMessage, unbind, type Binding, type ControlId, type Knob } from '../core/midi.ts'
+import { Ears } from '../core/ears.ts'
+import { bind, bindingOf, boundTo, keyOf, learned, PRESSED, unbind, withTurns, type Binding, type ControlId } from '../core/midi.ts'
 import { glide } from '../core/play.ts'
 import { beforeFrame } from './engine.ts'
-import { moveSlider, positionOf, pressPad, releaseAll, releasePad, tap } from './playing.ts'
+import { dropPad, moveSlider, positionOf, pressPad, releaseAll, releasePad, tap } from './playing.ts'
 import { getState, notify, setState } from './store.ts'
 import { writeDesk } from './storage.ts'
 
@@ -48,7 +49,7 @@ async function follow(say: boolean): Promise<void> {
     if (inputs.has(input.id)) continue
     inputs.set(input.id, input)
     const device = nameOf(input)
-    input.onmidimessage = ({ data }) => data && receive(device, data)
+    input.onmidimessage = ({ data, timeStamp }) => data && receive(device, data, timeStamp)
     try {
       await input.open()
       if (say) notify(`${device} connected`)
@@ -65,22 +66,37 @@ const nameOf = (input: MIDIInput): string => input.name?.trim() || 'Unnamed cont
 const hands = new Map<string, number>()
 /** Knobs moved since the last frame. Only the newest value of each counts. */
 const turned = new Map<string, { slot: number; value: number }>()
+/** Endless knobs turned since the last frame, and how far in all. */
+const spun = new Map<number, number>()
+/** Ticks of an endless knob from one end of a slider to the other. */
+const WAY = 100
 /** Buttons that are down. */
 const down = new Set<string>()
+/** Notes that only say a hand is on a knob. */
+const touches = new Set<string>()
+const ears = new Ears()
 let before: { key: string; value: number } | null = null
 
-function receive(device: string, data: Uint8Array): void {
-  const message = readMessage(data)
-  if (!message) return
-  const { kind, channel, number, value } = message
-  const knob: Knob = { device, kind, channel, number }
+function receive(device: string, data: Uint8Array, at: number): void {
+  const heard = ears.hear(
+    device,
+    data,
+    at,
+    (knob) => bindingOf(getState().desk, knob)?.turns,
+    (knob) => boundTo(getState().desk, knob) !== undefined,
+  )
+  if (!heard) return
+  const { knob, value, ticks, turns } = heard
+  const { kind } = knob
   const key = keyOf(knob)
   const { learning } = getState()
   if (learning) {
-    const control = learned(getState().desk, knob, value, learning.picked, before)
+    if (touches.has(key)) return
+    const control = learned(getState().desk, knob, value, learning.picked, before, turns !== undefined)
     before = { key, value }
     if (control) {
-      keepDesk(bind(getState().desk, knob, control))
+      keepDesk(withTurns(bind(getState().desk, knob, control), knob, turns))
+      if (control.startsWith('slider')) forgetTouch(device)
       setState({ learning: { picked: null } })
       // The press that taught it is not also a hit, and a slider starts from where the knob is now.
       if (value >= PRESSED || kind === 'note') down.add(key)
@@ -91,9 +107,19 @@ function receive(device: string, data: Uint8Array): void {
   const control = boundTo(getState().desk, knob)
   if (!control) return
   const slot = Number(control.split(' ')[1])
-  if (control.startsWith('slider')) return void turned.set(key, { slot, value: value / 127 })
+  if (control.startsWith('slider')) {
+    if (learning) forgetTouch(device)
+    if (bindingOf(getState().desk, knob)?.turns !== turns) keepDesk(withTurns(getState().desk, knob, turns))
+    if (ticks === undefined) return void turned.set(key, { slot, value: value / 127 })
+    turned.delete(key)
+    return void spun.set(slot, (spun.get(slot) ?? 0) + ticks / WAY)
+  }
   const pressed = value >= (kind === 'cc' ? PRESSED : 1)
-  if (pressed === down.has(key)) return
+  // Some buttons only say that they are pressed, and never that they are let go.
+  const again = kind === 'cc' && value === 127 && hands.get(key) === 1
+  hands.set(key, value / 127)
+  if (again) dropPad(slot, key)
+  else if (pressed === down.has(key)) return
   if (pressed) down.add(key)
   else down.delete(key)
   if (control === 'tap') return void (pressed && tap())
@@ -101,7 +127,27 @@ function receive(device: string, data: Uint8Array): void {
   else releasePad(slot, key)
 }
 
+/** Some knobs send a note while a hand is on them. A note that was down when a knob turned is that, and not a pad. */
+function forgetTouch(device: string): void {
+  const { desk } = getState()
+  const held = desk.filter((b) => b.kind === 'note' && b.device === device && down.has(keyOf(b)))
+  if (held.length === 0) return
+  for (const b of held) {
+    touches.add(keyOf(b))
+    down.delete(keyOf(b))
+    const [kind, slot] = b.control.split(' ')
+    if (kind === 'pad') releasePad(Number(slot), keyOf(b))
+  }
+  keepDesk(desk.filter((b) => !held.includes(b)))
+}
+
 beforeFrame.add(() => {
+  for (const [slot, by] of spun) {
+    const slider = getState().program.board.sliders.find((s) => s.slot === slot)
+    const position = slider ? positionOf(slider) : null
+    if (slider && position !== null) moveSlider(slider, position + by)
+  }
+  spun.clear()
   if (turned.size === 0) return
   for (const [key, { slot, value }] of turned) {
     const from = hands.get(key)

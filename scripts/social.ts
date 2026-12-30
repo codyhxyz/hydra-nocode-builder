@@ -1,4 +1,4 @@
-// Draws docs/social.png, the picture that link previews show: a sketch, and the name on blocks.
+// Draws the pictures that link previews show, a sketch with the name on blocks: one for GitHub, one for the site.
 import { hashOf, withApp } from '../e2e/app.ts'
 
 const SKETCH = `speed = 0
@@ -11,7 +11,12 @@ osc(11.5, 0, 1.3)
   .out(o0)
 `
 
-await withApp(
+const PICTURES = [
+  { file: '../docs/social.png', width: 1280, height: 640 },
+  { file: '../public/og.png', width: 1200, height: 630 },
+]
+
+for (const { file, width, height } of PICTURES) await withApp(
   async ({ page, goto }) => {
     await goto(hashOf(SKETCH))
     await page.getByRole('button', { name: 'Hide' }).click()
@@ -31,7 +36,7 @@ await withApp(
     })
     await page.evaluate(() => document.fonts.ready)
     await page.waitForTimeout(500)
-    await page.screenshot({ path: new URL('../docs/social.png', import.meta.url).pathname })
+    await page.screenshot({ path: new URL(file, import.meta.url).pathname })
   },
-  { width: 1280, height: 640 },
+  { width, height },
 )

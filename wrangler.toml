@@ -1,0 +1,8 @@
+# The public site: only the files in dist, on Cloudflare. `npm run deploy` checks, builds and uploads.
+name = "hydra-blocks"
+compatibility_date = "2026-12-01"
+workers_dev = false
+routes = [{ pattern = "hydra-blocks.codyh.xyz", custom_domain = true }]
+
+[assets]
+directory = "./dist"

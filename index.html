@@ -4,13 +4,59 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#000000" />
-    <title>Hydra blocks</title>
-    <meta name="description" content="Snap blocks together, get a live Hydra sketch." />
+    <title>Hydra blocks: a visual editor for Hydra video synth sketches</title>
+    <meta name="description" content="Snap blocks together and get a live Hydra sketch, then play it with sliders, pads or a MIDI controller. Free, in the browser, no account." />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="https://hydra-blocks.codyh.xyz/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://hydra-blocks.codyh.xyz/" />
+    <meta property="og:title" content="Hydra blocks" />
+    <meta property="og:description" content="Snap blocks together and get a live Hydra sketch, then play it with sliders, pads or MIDI." />
+    <meta property="og:image" content="https://hydra-blocks.codyh.xyz/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
+    <style>
+      .cannot { position: fixed; inset: 0; display: grid; place-content: center; margin: 0; padding: 24px; font: 18px/1.4 sans-serif; color: #fff; background: #000; }
+    </style>
     <canvas id="picture" width="1280" height="720" aria-label="The picture"></canvas>
     <div id="app"></div>
+    <!-- The window behind the ? button shows this. It stands here so that search engines can read it too. -->
+    <article id="about" hidden>
+      <h1>Hydra blocks</h1>
+      <p>
+        Hydra is a video synth that runs in the browser: a few lines of code make a moving picture. Here the lines are
+        blocks. Drag one onto the stack and the picture changes. Every block is a real Hydra function, and the code beside
+        the picture is a real Hydra sketch that you can copy, share as a link or open in Hydra.
+      </p>
+      <h2>Build</h2>
+      <p>
+        A sketch starts with a source, such as an oscillator, noise or your camera. Geometry blocks turn, repeat and fold it.
+        Color blocks tint it. Blend and modulate blocks hold a second picture, and mix it in or let it bend the first. Numbers
+        can stand still, move as a wave, step to a beat or follow the sound from your microphone. Not sure where to begin? Open
+        a starter, open one of the examples made by Hydra's artists, or press Surprise me.
+      </p>
+      <h2>Play</h2>
+      <p>
+        Put any number on a slider and any block on a pad, then press Perform. The picture fills the screen with only those
+        controls on it. Use the mouse, the keyboard, several fingers, or a MIDI controller: turn its knobs in the order you want
+        them, and each takes the next slider. Knobs that end, endless knobs, faders, pads and foot switches are told apart by
+        themselves. MIDI works in Chrome, Edge and Firefox.
+      </p>
+      <h2>Yours</h2>
+      <p>
+        It is free and there is no account. Sketches stay in your browser, and the camera and microphone start only when you
+        click. Pasted code is read and never run.
+      </p>
+    </article>
+    <noscript><p class="cannot">Hydra blocks needs JavaScript.</p></noscript>
+    <script>
+      if (!document.createElement('canvas').getContext('webgl')) {
+        document.body.insertAdjacentHTML('beforeend', '<p class="cannot">Hydra draws with WebGL, and this browser has it switched off.</p>')
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

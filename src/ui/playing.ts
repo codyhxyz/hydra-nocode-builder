@@ -106,6 +106,11 @@ export function pressPad(slot: number, by: string): void {
   edit(next)
 }
 
+/** Forgets that a pad is held, and leaves it as it is. */
+export function dropPad(slot: number, by: string): void {
+  if (held.get(slot)?.by === by) held.delete(slot)
+}
+
 export function releasePad(slot: number, by: string): void {
   const hold = held.get(slot)
   if (hold?.by !== by) return

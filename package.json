@@ -19,7 +19,8 @@
     "e2e": "vite build && node --experimental-strip-types e2e/run.ts && node --experimental-strip-types e2e/perform.ts",
     "check": "npm run lint && npm run test && npm run build",
     "starters": "vite build && node --experimental-strip-types scripts/starter-pictures.ts",
-    "film": "vite build && node --experimental-strip-types scripts/film.ts && node --experimental-strip-types scripts/social.ts"
+    "film": "vite build && node --experimental-strip-types scripts/film.ts && node --experimental-strip-types scripts/social.ts",
+    "deploy": "npm run check && npx wrangler@4 deploy"
   },
   "dependencies": {
     "@fontsource-variable/recursive": "^6.0.1",
@@ -44,5 +45,6 @@
     "typescript-eslint": "^8.79.0",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
-  }
+  },
+  "homepage": "https://hydra-blocks.codyh.xyz"
 }

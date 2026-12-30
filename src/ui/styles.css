@@ -1084,6 +1084,10 @@ dialog a {
   padding: 3px 0;
   color: #dcdcd8;
 }
+.about p {
+  max-width: 72ch;
+  margin: 6px 0 14px;
+}
 .credits {
   max-width: 64ch;
   margin: 22px 0 0;
@@ -1553,7 +1557,29 @@ body.carrying .tag:not(.on) {
 
 /* Small screens: the picture on top, blocks beneath it */
 
-@media (max-width: 760px) {
+@media (max-width: 860px) {
+  .bar-top .keys button {
+    padding: 5px 7px;
+  }
+}
+/* A phone on its side: the blocks need the height more than the tray does. */
+@media (max-height: 480px) {
+  :root {
+    --palette-height: 96px;
+  }
+  .tile {
+    width: 100px;
+    height: 56px;
+  }
+  .tile > .thumb,
+  .tile > .scope,
+  .tile > .glyph,
+  .tile > .unused,
+  .tile > .quad {
+    height: 28px;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
   :root {
     --stack-width: calc(100vw - 24px);
   }
@@ -1564,10 +1590,16 @@ body.carrying .tag:not(.on) {
   }
   .bar-top {
     flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0;
+    padding: 8px;
   }
-  .keys {
-    max-width: 100%;
-    overflow-x: auto;
+  .bar-top .keys {
+    display: contents;
+  }
+  /* Closes the hairlines between them. */
+  .bar-top .keys button {
+    box-shadow: 0 0 0 0.5px #000;
   }
   .code {
     left: 12px;

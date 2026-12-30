@@ -35,7 +35,7 @@ const A_HOLD = 450
 /** The longest a check waits. It is only ever reached when something is wrong, or the machine is very busy. */
 const PATIENCE = 15_000
 
-const parts: Record<string, (app: App) => Promise<void>> = { choose, play, controller, trouble }
+const parts: Record<string, (app: App) => Promise<void>> = { choose, play, controller, kinds, trouble }
 const wanted = process.argv.slice(2)
 for (const name of wanted) assert(name in parts, `no part ${name}, only ${Object.keys(parts).join(', ')}`)
 for (const [name, run] of Object.entries(parts)) {
@@ -349,7 +349,7 @@ async function controller(app: App): Promise<void> {
     await send([0xb0, 22, 60], [0xb0, 22, 61])
     await send([0x90, 36, 90], [0x80, 36, 0])
     await send([0xb0, 50, 127], [0xb0, 50, 0]) // A button that sends a control change is a pad.
-    await send([0xf8], [0xfe], [0xe0, 0, 64]) // Clock, active sensing and pitch bend are nobody's knob.
+    await send([0xf8], [0xfe], [0xd0, 64]) // Clock, active sensing and pressure are nobody's knob.
     await knobIs('column', 1, 'CC 21')
     await knobIs('column', 2, 'CC 22')
     await knobIs('column', 3, 'Turn a knob')
@@ -528,6 +528,104 @@ async function controller(app: App): Promise<void> {
     await storedAs(/noise\(1 /)
     await page.keyboard.press('Meta+z')
     await storedAs(/noise\(5 /)
+  })
+}
+
+/** Controllers speak in different ways. Nobody should have to know which way theirs does. */
+async function kinds(app: App): Promise<void> {
+  const { page, goto, complaints } = app
+  const { becomes, level, levelIs, lit, litIs, storedAs, button } = helpers(app)
+  const step = steps(complaints)
+  const knobIs = (place: 'column' | 'pad-place', slot: number, wanted: string) => becomes(`${place} ${slot}`, () => page.locator(`.${place}:nth-child(${slot}) .learn-knob`).innerText(), (text) => text === wanted)
+  /** One message every 15 ms, about as fast as a hand turns. */
+  const turn = (name: string, ...messages: number[][]) =>
+    page.evaluate(
+      async ([name, messages]) => {
+        for (const message of messages) {
+          window.rig.send(name, [message])
+          await new Promise((done) => setTimeout(done, 15))
+        }
+      },
+      [name, messages] as const,
+    )
+  const times = (count: number, message: number[]) => Array<number[]>(count).fill(message)
+  const setUp = async (name: string) => {
+    await goto()
+    await page.evaluate(() => localStorage.removeItem('hydra-blocks.midi'))
+    await goto(hashOf(CHOSEN))
+    await page.keyboard.press('p')
+    await button('MIDI').click()
+    await page.waitForSelector('.learning')
+    await page.evaluate((name) => window.rig.plug(name), name)
+    await knobIs('column', 1, 'Turn a knob')
+  }
+
+  await step('endless knobs turn a slider both ways, also after a reload', async () => {
+    await setUp('Endless')
+    await turn('Endless', ...times(6, [0xb0, 16, 1]))
+    await knobIs('column', 1, 'CC 16')
+    await turn('Endless', ...times(6, [0xb0, 17, 127])) // Turned left first.
+    await knobIs('column', 2, 'CC 17')
+    await button('MIDI').click()
+    const before = await level(1)
+    await turn('Endless', ...times(20, [0xb0, 16, 1]))
+    await levelIs(1, before + 0.2, 0.002)
+    await turn('Endless', ...times(30, [0xb0, 16, 127]))
+    await levelIs(1, before - 0.1, 0.002)
+    await turn('Endless', ...times(12, [0xb0, 16, 120])) // Fast, and past the end.
+    await levelIs(1, 0)
+    await turn('Endless', [0xb0, 16, 1])
+    await levelIs(1, 0.01, 0.002)
+    await page.reload()
+    await page.waitForSelector('[data-stacks] [data-block]')
+    await page.evaluate(() => window.rig.plug('Endless'))
+    await page.keyboard.press('p')
+    await becomes('the controller', () => page.evaluate(() => window.rig.asked.length), (asked) => asked === 1)
+    const again = await level(1)
+    await turn('Endless', ...times(5, [0xb0, 16, 1]))
+    await levelIs(1, again + 0.05, 0.002)
+  })
+
+  await step('the faders of a mixing controller are sliders, and the touch of a hand is no pad', async () => {
+    await setUp('Mixer')
+    await turn('Mixer', [0x90, 104, 127], [0xe0, 0, 60], [0xe0, 64, 60], [0x90, 104, 0])
+    await turn('Mixer', [0x90, 105, 127], [0xe1, 0, 30], [0xe1, 64, 30], [0x90, 105, 0])
+    await knobIs('column', 1, 'Bend')
+    await knobIs('column', 2, 'Bend ch 2')
+    await turn('Mixer', [0x90, 104, 127], [0xe0, 0, 61], [0x90, 104, 0])
+    await knobIs('pad-place', 1, 'Hit a pad')
+    await button('MIDI').click()
+    await turn('Mixer', [0xe0, 127, 127])
+    await levelIs(1, 1)
+    await turn('Mixer', [0xe0, 1, 64])
+    await levelIs(1, 8193 / 16383, 0.0002)
+  })
+
+  await step('a fine knob takes one place, and stands between the steps of a plain one', async () => {
+    await setUp('Fine')
+    const at = (value: number) => page.evaluate(([msb, lsb]) => window.rig.send('Fine', [[0xb0, 7, msb], [0xb0, 39, lsb]]), [value >> 7, value & 127] as const)
+    for (let value = 8000; value < 8040; value += 5) await at(value)
+    await knobIs('column', 1, 'CC 7')
+    await knobIs('column', 2, 'Turn a knob')
+    await button('MIDI').click()
+    await at(16383)
+    await levelIs(1, 1)
+    await at(8250)
+    await storedAs(/osc\(22\.14 /) // The plain steps beside it are 21.84 and 22.16.
+  })
+
+  await step('a button that never says it was let go switches every time', async () => {
+    await setUp('Pedal')
+    await page.getByRole('button', { name: 'Learn pad 1' }).click()
+    await page.evaluate(() => window.rig.send('Pedal', [[0xb0, 80, 127]]))
+    await knobIs('pad-place', 1, 'CC 80')
+    await button('MIDI').click()
+    for (let i = 0; i < 3; i++) {
+      const before = await lit(1)
+      await page.waitForTimeout(A_HOLD)
+      await page.evaluate(() => window.rig.send('Pedal', [[0xb0, 80, 127]]))
+      await litIs(1, !before)
+    }
   })
 }
 

@@ -2,6 +2,8 @@
 
 Snap blocks together and get a live [Hydra](https://hydra.ojack.xyz) sketch, then play it with sliders, pads or a MIDI controller.
 
+**[hydra-blocks.codyh.xyz](https://hydra-blocks.codyh.xyz)**
+
 ![A kaleid block is dropped into a sketch, then the sketch is played with two sliders and a pad](docs/demo.gif)
 
 ## Use
@@ -13,7 +15,7 @@ Snap blocks together and get a live [Hydra](https://hydra.ojack.xyz) sketch, the
 
 ## Install
 
-Needs Node 22 or later.
+The site needs no install. To run or change your own copy, you need Node 22 or later.
 
 ```sh
 git clone https://github.com/codyhxyz/hydra-nocode-builder
@@ -27,12 +29,12 @@ npm run dev
 ## Limits
 
 - Hydra code is read, never run, so named values, functions and `Math.random()` have no block. The app names what it cannot convert. [The full list](docs/design.md#what-has-no-block)
-- MIDI needs Chrome, Edge or Firefox. It has been tested with a simulated controller, not yet with a real one.
+- MIDI needs Chrome, Edge or Firefox. Ordinary, endless and fine knobs, mixer faders, pads and foot switches are told apart by themselves. This has been tested with simulated controllers, so please [report one that acts up](https://github.com/codyhxyz/hydra-nocode-builder/issues). NRPN is not read.
 - The camera, screen, microphone and MIDI need `localhost` or HTTPS.
 
 ## Privacy
 
-There is no server and no tracking. Sketches are kept in the browser, and a shared link holds its sketch after the `#`, which browsers do not send. The Sketches window loads Hydra's examples from GitHub, and Open in Hydra sends the sketch to Hydra's site. Pictures and videos load from the address you give. The camera, screen and microphone start on a click and stay in the page.
+The site is only files: there is no account and no tracking. Sketches are kept in the browser, and a shared link holds its sketch after the `#`, which browsers do not send. The Sketches window loads Hydra's examples from GitHub, and Open in Hydra sends the sketch to Hydra's site. Pictures and videos load from the address you give. The camera, screen and microphone start on a click and stay in the page.
 
 ## Credits and license
 

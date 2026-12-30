@@ -6,23 +6,28 @@ export type ControlId = `slider ${number}` | `pad ${number}` | 'tap'
 /** One physical thing. The channel counts: some mixers have every fader on the same number and a channel each. */
 export interface Knob {
   device: string
-  kind: 'cc' | 'note'
+  /** Bend is a pitch wheel, and also the faders of controllers made for mixing. */
+  kind: 'cc' | 'note' | 'bend'
   /** 1 to 16, as printed in manuals. */
   channel: number
   number: number
 }
+/** How an endless knob says which way it was turned. */
+export type Turns = 'twos' | 'offset' | 'sign'
 export interface Binding extends Knob {
   control: ControlId
+  /** Only on an endless knob. */
+  turns?: Turns
 }
 export interface Message {
   kind: Knob['kind']
   channel: number
   number: number
-  /** 0 to 127. A note that ends is 0. */
+  /** 0 to 127. A note that ends is 0. A bend is finer than whole numbers. */
   value: number
 }
 
-/** Reads a control change or a note. Everything else a controller sends, such as its clock, is null. */
+/** Reads a control change, a note or a pitch bend. Everything else a controller sends, such as its clock, is null. */
 export function readMessage(data: ArrayLike<number>): Message | null {
   const [status = 0, number, value] = [data[0], data[1], data[2]]
   if (number === undefined || value === undefined) return null
@@ -35,6 +40,8 @@ export function readMessage(data: ArrayLike<number>): Message | null {
       return { kind: 'note', channel, number, value }
     case 0x80:
       return { kind: 'note', channel, number, value: 0 }
+    case 0xe0:
+      return { kind: 'bend', channel, number: 0, value: ((value * 128 + number) / 16383) * 127 }
     default:
       return null
   }
@@ -44,9 +51,16 @@ export function readMessage(data: ArrayLike<number>): Message | null {
 export const PRESSED = 64
 
 export const keyOf = ({ device, kind, channel, number }: Knob): string => `${device}/${kind}/${channel}/${number}`
-export const nameOf = ({ kind, channel, number }: Knob): string => `${kind === 'cc' ? 'CC' : 'Note'} ${number}${channel === 1 ? '' : ` ch ${channel}`}`
+export const nameOf = ({ kind, channel, number }: Knob): string =>
+  `${{ cc: `CC ${number}`, note: `Note ${number}`, bend: 'Bend' }[kind]}${channel === 1 ? '' : ` ch ${channel}`}`
 
-export const boundTo = (desk: Binding[], knob: Knob): ControlId | undefined => desk.find((b) => keyOf(b) === keyOf(knob))?.control
+export const bindingOf = (desk: Binding[], knob: Knob): Binding | undefined => desk.find((b) => keyOf(b) === keyOf(knob))
+export const boundTo = (desk: Binding[], knob: Knob): ControlId | undefined => bindingOf(desk, knob)?.control
+export const withTurns = (desk: Binding[], knob: Knob, turns: Turns | undefined): Binding[] =>
+  desk.map(({ turns: before, ...b }) => {
+    const now = keyOf(b) === keyOf(knob) ? turns : before
+    return now ? { ...b, turns: now } : b
+  })
 
 /** A knob is one control, and on each device a control has one knob. A second controller keeps its own set. */
 export function bind(desk: Binding[], { device, kind, channel, number }: Knob, control: ControlId): Binding[] {
@@ -67,16 +81,17 @@ export function nextFree(desk: Binding[], device: string, kind: 'slider' | 'pad'
 /**
  * Decides which control a knob becomes while a person is setting up. A control they picked takes
  * whatever they move. Without a pick, new knobs fill the sliders and new pads fill the pads in the
- * order they are touched. `last` is the message before this one.
+ * order they are touched. `last` is the message before this one, and `turned` says that the knob is
+ * known to be endless.
  */
-export function learned(desk: Binding[], knob: Knob, value: number, picked: ControlId | null, last: { key: string; value: number } | null): ControlId | null {
+export function learned(desk: Binding[], knob: Knob, value: number, picked: ControlId | null, last: { key: string; value: number } | null, turned = false): ControlId | null {
   if (picked) {
-    if (picked.startsWith('slider')) return knob.kind === 'cc' ? picked : null
-    return value >= (knob.kind === 'cc' ? PRESSED : 1) ? picked : null
+    if (picked.startsWith('slider')) return knob.kind === 'note' ? null : picked
+    return knob.kind !== 'bend' && value >= (knob.kind === 'cc' ? PRESSED : 1) ? picked : null
   }
   if (boundTo(desk, knob)) return null
   if (knob.kind === 'note') return value > 0 ? nextFree(desk, knob.device, 'pad') : null
-  if (value > 0 && value < 127) return nextFree(desk, knob.device, 'slider')
+  if (turned || (value > 0 && value < 127)) return nextFree(desk, knob.device, 'slider')
   // A button that sends a control change goes straight from one end to the other. A knob passes what is between.
   return value === 0 && last?.key === keyOf(knob) && last.value === 127 ? nextFree(desk, knob.device, 'pad') : null
 }

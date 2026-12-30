@@ -26,6 +26,8 @@
 
 **A knob never makes its slider jump.** A real knob rarely stands where the slider does. Each turn moves the slider by the same share of the way that is left, so both reach the end together and agree from there on. A finger on the screen works the same way, and so do several numbers on one slider.
 
+**Controllers are told apart by listening.** MIDI has no way to ask what kind of knob it is, and most people do not know. WEBMIDI.js does not answer it either, so `src/core/ears.ts` does, in about a hundred lines.
+
 **A slider moves what a number rests on.** On a wave or steps it shifts the whole movement. A formula has no such number, and the slider says so. A slider or pad goes with its block when the block is removed.
 
 **A pad hit compiles nothing.** Switching a block means another shader, and compiling one stops the picture for up to a tenth of a second. While performing, the shaders for the next hits are made ready in the background.
@@ -63,4 +65,5 @@ TypeScript 7 does the type checking. `typescript` is an alias for version 6, bec
 | `npm run check` | lint, unit tests, typecheck and production build |
 | `npm run e2e` | drives the built app in headless Chromium and checks the picture. Once, first: `npx playwright install chromium-headless-shell` |
 | `npm run starters` | retakes the pictures of the starter sketches |
+| `npm run deploy` | checks and builds, then uploads `dist/` to Cloudflare. For a copy of your own, change the address in `wrangler.toml`, `index.html`, `public/robots.txt` and `public/sitemap.xml` |
 | `npm run film` | films `docs/demo.gif` and draws `docs/social.png`. Needs ffmpeg |

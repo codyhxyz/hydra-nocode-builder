@@ -15,6 +15,19 @@ P shows the picture with only those controls on it, and P leads back.
 
 **MIDI** starts with the MIDI button, and nothing asks for it before. Once a controller is set up, P connects it. Turn the knobs in the order they should have and hit the pads: each takes the next free place. To change one, click its place and move something else. The places belong to the browser, so one controller works for every sketch. A second controller gets places of its own. Web MIDI is in Chrome, Edge and Firefox, not in Safari.
 
+There is nothing to set for the kind of controller, because the app hears it in the first few messages:
+
+| What it has | How it is heard |
+| --- | --- |
+| Knobs and faders that end | A control change with a new number each time |
+| Endless knobs | The same small number again and again. All three ways of writing "one back" are understood, and 100 clicks are the whole slider |
+| Fine knobs and faders | Two control changes, 32 apart, right behind each other |
+| Mixer faders (Mackie Control) and pitch wheels | Pitch bend, one channel for each fader |
+| Knobs that feel a hand | A note that is held while the knob turns. It does not become a pad |
+| Pads, buttons and foot switches | Notes, or a control change between 0 and 127, also when nothing is sent on letting go |
+
+NRPN is not read.
+
 The choices are comments in the code, right behind what they are about, so Hydra runs the sketch as before:
 
 ```js

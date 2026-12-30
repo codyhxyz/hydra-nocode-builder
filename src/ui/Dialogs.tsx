@@ -102,9 +102,16 @@ const PERFORMING: [string, string][] = [
   ['P', 'Back to the blocks'],
 ]
 
+/** Written in index.html, where search engines read it. */
+const about = document.querySelector('#about')
+if (!about) throw new Error('the page has no #about')
+const ABOUT = about.innerHTML.replace(/<h1>.*?<\/h1>/, '').replaceAll('h2>', 'h3>')
+
 function Help() {
   return (
-    <Dialog title="Keys and credits">
+    <Dialog title="Hydra blocks">
+      <div className="about" dangerouslySetInnerHTML={{ __html: ABOUT }} />
+      <h3>Keys</h3>
       <div className="help">
         <Table rows={KEYS} />
         <div>

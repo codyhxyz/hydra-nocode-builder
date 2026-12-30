@@ -41,7 +41,7 @@ export function Bar() {
         <button type="button" onClick={toggleBlocks}>
           Hide
         </button>
-        <button type="button" aria-label="Keys and credits" onClick={() => setState({ dialog: 'help' })}>
+        <button type="button" aria-label="About and keys" onClick={() => setState({ dialog: 'help' })}>
           ?
         </button>
       </div>
