@@ -9,7 +9,7 @@ import { parseCode } from '../src/core/parse.ts'
 import { emptyProgram, makeBlock, makeChain, type MoverKind } from '../src/core/program.ts'
 import { seeded, surpriseProgram } from '../src/core/surprise.ts'
 import { TEST_CARD } from '../src/core/testcard.ts'
-import { evaluate, moverAround } from '../src/core/values.ts'
+import { evaluate, moverAround, nearby } from '../src/core/values.ts'
 import { score, verdictOf } from '../src/render/judge.ts'
 import { fromBlocks, fromCode } from './hydra.ts'
 
@@ -80,6 +80,10 @@ describe('movers', () => {
 })
 
 describe('surprise me', () => {
+  test('a number moves near where it was picked, not across its whole range', () => {
+    expect(nearby(8, rangeOf('osc', 'frequency'), 0.12)).toMatchObject({ low: 4, high: 12 })
+    expect(nearby(0, rangeOf('rotate', 'angle')).high).toBeGreaterThan(0)
+  })
   test('500 sketches are valid, survive a round trip and draw what their code draws', () => {
     for (let seed = 0; seed < 500; seed++) {
       const program = surpriseProgram(seeded(seed))
@@ -98,8 +102,19 @@ describe('the judge', () => {
       for (let i = 0; i < 64 * 36; i++) data.set([...color(i % 64, Math.floor(i / 64), frame), 255], i * 4)
       return data
     })
-  const judge = (color: Parameters<typeof frames>[0]) => score(verdictOf(frames(color)))
+  const judge = (color: Parameters<typeof frames>[0]) => score([verdictOf(frames(color))])
   test('likes soft moving colour', () => expect(judge((x, y, f) => [128 + 120 * Math.sin((x + f) / 5), 128 + 120 * Math.sin((y + f) / 6), 90])).toBeGreaterThan(0.85))
+  test('likes a rainbow that is equally bright all over', () => {
+    const third = (Math.PI * 2) / 3
+    const wave = (x: number, f: number, phase: number) => 128 + 100 * Math.sin((x + f) / 6 + phase * third)
+    // Weighted for the eye it is not perfectly even, but each colour alone varies far more.
+    expect(judge((x, _, f) => [wave(x, f, 0), wave(x, f, 1), wave(x, f, 2)])).toBeGreaterThan(0.85)
+  })
+  test('a sketch is as good as its worst moment', () => {
+    const good = verdictOf(frames((x, y, f) => [128 + 120 * Math.sin((x + f) / 5), 128 + 120 * Math.sin((y + f) / 6), 90]))
+    expect(score([good, good])).toBeGreaterThan(0.85)
+    expect(score([good, verdictOf(frames(() => [200, 60, 90])), good])).toBe(0)
+  })
   test('turns down black, flat, frozen, flickering and static', () => {
     expect(judge(() => [0, 0, 0])).toBe(0)
     expect(judge(() => [200, 60, 90])).toBe(0)

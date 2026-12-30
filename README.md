@@ -57,7 +57,7 @@ Of the 58 example sketches in Hydra's own repository, 51 convert to the same pic
 
 **A shared link cannot run code or start a camera.** Sketches are interpreted, not evaluated, and formulas allow only arithmetic. The camera, screen and microphone wait for a click.
 
-**Surprise me looks before it shows.** It builds a sketch, draws it out of sight at 64×36, and rejects it when it is dark, flat, frozen, flickering or too fine.
+**Surprise me looks before it shows.** It draws each try out of sight at 64×36, at three moments, and turns down what is dark, flat, frozen, flickering or too fine at any of them.
 
 ## How it is built
 

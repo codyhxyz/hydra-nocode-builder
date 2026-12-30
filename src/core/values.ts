@@ -171,27 +171,39 @@ function sineSpeed(node: Expression): number | null {
   return inner.scale
 }
 
+interface Span {
+  min: number
+  max: number
+  step: number
+}
+
+/**
+ * Two numbers either side of a value, close enough to keep the picture it makes: half the value
+ * itself, but enough to see and never more than `share` of the slot's range.
+ */
+export function nearby(value: number, range: Span, share = 0.15): { low: number; high: number; reach: number } {
+  const most = (range.max - range.min) * share
+  const reach = Math.min(most, Math.max(value === 0 ? most : Math.abs(value) / 2, range.step * 5))
+  return { low: rounded(Math.max(range.min, value - reach), range), high: rounded(Math.min(range.max, value + reach), range), reach: rounded(reach, range) }
+}
+const rounded = (n: number, range: Span): number => tidy(Number(n.toFixed(range.step < 0.01 ? 3 : 2)))
+
 /** A mover that starts out around the number it replaces, so the picture stays recognisable. */
-export function moverAround(kind: MoverKind, value: number, range: { min: number; max: number; step: number }): Value {
-  const span = range.max - range.min
-  // Half the number itself, but enough to see and not more than a sixth of the slot's range.
-  const reach = Math.min(span * 0.15, Math.max(value === 0 ? span * 0.15 : Math.abs(value) / 2, range.step * 5))
-  const round = (n: number) => tidy(Number(n.toFixed(range.step < 0.01 ? 3 : 2)))
-  const low = round(Math.max(range.min, value - reach))
-  const high = round(Math.min(range.max, value + reach))
+export function moverAround(kind: MoverKind, value: number, range: Span): Value {
+  const { low, high, reach } = nearby(value, range)
   switch (kind) {
     case 'steps':
       return { kind, values: [low, tidy(value), high], fast: 1, smooth: 0, ease: null, offset: 0 }
     case 'wave':
       return { kind, low, high, speed: 1 }
     case 'climb':
-      return { kind, from: tidy(value), speed: round(span * 0.02) }
+      return { kind, from: tidy(value), speed: rounded((range.max - range.min) * 0.02, range) }
     case 'mouse':
       return { kind, axis: 'x', low, high }
     case 'sound':
       return { kind, band: 0, low: tidy(value), high }
     case 'formula':
-      return { kind, code: parseFormula(`${tidy(value)} + ${round(reach)} * Math.sin(time) * Math.cos(time * 0.7)`) }
+      return { kind, code: parseFormula(`${tidy(value)} + ${reach} * Math.sin(time) * Math.cos(time * 0.7)`) }
   }
 }
 

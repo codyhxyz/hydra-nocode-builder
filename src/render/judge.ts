@@ -8,11 +8,13 @@ import { buildChain, liveSlots, slotsOf } from './build.ts'
 const WIDTH = 64
 const HEIGHT = 36
 const FRAME = 1 / 30
+/** Seconds after the start at which a sketch is looked at, since a moving number can pass through a dull value. */
+const MOMENTS = [0, 2.3, 5.9]
 
 export interface Verdict {
   /** Average brightness, 0 to 1. */
   light: number
-  /** Spread of brightness across the picture. */
+  /** Spread across the picture, for each colour alone: a rainbow can be equally bright all over. */
   contrast: number
   /** Average distance between the strongest and weakest colour channel. */
   color: number
@@ -24,8 +26,8 @@ export interface Verdict {
   flicker: number
 }
 
-/** `time` is when the sketch would come on screen, since a moving sketch looks different later. */
-export function measure(hydra: Hydra, program: Program, time: number): Verdict {
+/** `time` is when the sketch would come on screen. */
+export function measure(hydra: Hydra, program: Program, time: number): Verdict[] {
   const { regl, generator } = hydra
   const env: FormulaEnv = { time, bpm: program.bpm, width: WIDTH, height: HEIGHT, mouse: { x: WIDTH / 2, y: HEIGHT / 2 }, fft: [0.3, 0.3, 0.3, 0.3] }
   const used = OUTPUTS.flatMap((out, i) => {
@@ -47,14 +49,17 @@ export function measure(hydra: Hydra, program: Program, time: number): Verdict {
   const shown = hydra.o[Math.max(0, OUTPUTS.indexOf(program.shown as never))]
   if (!shown) throw new Error('nothing is shown')
 
-  const frames: Uint8Array[] = []
-  for (let frame = 0; frame < 48; frame++) {
-    env.time += FRAME
-    for (const output of used) output.tick({ time: env.time, bpm: env.bpm, resolution: [WIDTH, HEIGHT] })
-    // The last sixteen frames are looked at. The ones before let feedback build up.
-    if (frame >= 32) frames.push(regl.read({ framebuffer: shown.getCurrent() }) as Uint8Array)
-  }
-  return verdictOf(frames)
+  return MOMENTS.map((moment) => {
+    env.time = time + moment
+    const frames: Uint8Array[] = []
+    for (let frame = 0; frame < 40; frame++) {
+      env.time += FRAME
+      for (const output of used) output.tick({ time: env.time, bpm: env.bpm, resolution: [WIDTH, HEIGHT] })
+      // The last sixteen frames are looked at. The ones before let feedback build up.
+      if (frame >= 24) frames.push(regl.read({ framebuffer: shown.getCurrent() }) as Uint8Array)
+    }
+    return verdictOf(frames)
+  })
 }
 
 /** Works on RGBA frames in time order. */
@@ -65,30 +70,36 @@ export function verdictOf(frames: Uint8Array[]): Verdict {
   const pixels = last.length / 4
   const luma = (data: Uint8Array, i: number) => ((data[i * 4] ?? 0) * 0.3 + (data[i * 4 + 1] ?? 0) * 0.59 + (data[i * 4 + 2] ?? 0) * 0.11) / 255
   let light = 0
-  let square = 0
+  const sums = [0, 0, 0]
+  const squares = [0, 0, 0]
   let color = 0
   let grain = 0
   for (let i = 0; i < pixels; i++) {
     const y = luma(last, i)
     light += y
-    square += y * y
     const rgb = [last[i * 4] ?? 0, last[i * 4 + 1] ?? 0, last[i * 4 + 2] ?? 0]
+    rgb.forEach((v, channel) => {
+      sums[channel] = (sums[channel] ?? 0) + v / 255
+      squares[channel] = (squares[channel] ?? 0) + (v / 255) ** 2
+    })
     color += (Math.max(...rgb) - Math.min(...rgb)) / 255
     if (i % WIDTH > 0) grain += Math.abs(y - luma(last, i - 1))
   }
   light /= pixels
   const change = (a: Uint8Array, b: Uint8Array): number => {
     let sum = 0
-    for (let i = 0; i < pixels; i++) sum += Math.abs(luma(a, i) - luma(b, i))
-    return sum / pixels
+    for (let i = 0; i < a.length; i++) sum += i % 4 === 3 ? 0 : Math.abs((a[i] ?? 0) - (b[i] ?? 0))
+    return sum / (pixels * 3 * 255)
   }
   const flicker = frames.slice(1).reduce((sum, frame, i) => sum + change(frames[i] as Uint8Array, frame), 0) / (frames.length - 1)
-  return { light, contrast: Math.sqrt(Math.max(0, square / pixels - light * light)), color: color / pixels, grain: grain / pixels, motion: change(first, last), flicker }
+  const contrast = sums.reduce((all, sum, channel) => all + Math.sqrt(Math.max(0, (squares[channel] ?? 0) / pixels - (sum / pixels) ** 2)), 0) / 3
+  return { light, contrast, color: color / pixels, grain: grain / pixels, motion: change(first, last), flicker }
 }
 
 /** 1 when a value is inside the range, falling to 0 as it leaves it by `slack`. */
 const within = (value: number, low: number, high: number, slack: number): number => Math.max(0, 1 - Math.max(low - value, 0, value - high) / slack)
 
-/** 0 to 1. A picture that fails on any one count scores near 0. */
-export const score = (v: Verdict): number =>
+/** 0 to 1. A picture that fails on any one count scores near 0, and a sketch is as good as its worst moment. */
+export const score = (moments: Verdict[]): number => Math.min(...moments.map(scoreOf))
+const scoreOf = (v: Verdict): number =>
   within(v.light, 0.26, 0.68, 0.1) * within(v.contrast, 0.12, 0.4, 0.08) * within(v.color, 0.2, 1, 0.15) * within(v.grain, 0.016, 0.11, 0.008) * within(v.motion, 0.02, 1, 0.015) * within(v.flicker, 0, 0.05, 0.03)

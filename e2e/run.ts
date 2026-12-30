@@ -271,7 +271,8 @@ await withApp(async (app: App) => {
       if (!CATALOGUE.has(name) || waits.includes(name)) continue
       await page.locator(`[data-tile="${name}"]`).first().evaluate((tile: HTMLElement) => tile.click())
       const after = await picture(tall)
-      const [changed, light] = [await difference(before, after), await lightOf(app, after)]
+      const changed = await difference(before, after)
+      const { light } = await levels(app)
       if (changed < 0.03 || light < 0.03) weak.push(`${name}: changed ${changed.toFixed(3)}, light ${light.toFixed(3)}`)
       await page.keyboard.press('ControlOrMeta+z')
     }
@@ -296,14 +297,14 @@ await withApp(async (app: App) => {
     const start = block('src').getByRole('button', { name: 'Start camera' })
     await start.waitFor()
     assert.equal(await block('src').locator('.problem').count(), 0)
-    assert((await lightOf(app, await picture())) < 0.01)
+    assert((await levels(app)).light < 0.01)
     await refuseOnce()
     await start.click()
     await block('src').locator('.problem', { hasText: 'Not allowed' }).waitFor()
     await start.click()
     await start.waitFor({ state: 'detached' })
     const first = await picture()
-    assert((await lightOf(app, first)) > 0.1, 'the camera is black')
+    assert((await levels(app)).light > 0.1, 'the camera is black')
     await page.waitForTimeout(500)
     assert((await difference(first, await picture())) > 0.001, 'the camera stands still')
     await page.screenshot({ path: `${OUT}camera.png` })
@@ -324,7 +325,7 @@ await withApp(async (app: App) => {
     await group('source')
     await page.locator('[data-tile="screen"]').click()
     await page.waitForTimeout(600)
-    assert((await lightOf(app, await picture())) > 0.4)
+    assert((await levels(app)).light > 0.4)
   })
 
   await step('a picture comes from a file, and a bad address says so', async () => {
@@ -381,13 +382,18 @@ await withApp(async (app: App) => {
   })
 
   await step('surprise me makes a lively picture every time', async () => {
-    for (let i = 0; i < 4; i++) {
+    // The same sketches on every run.
+    await page.evaluate(() => {
+      let seed = 0
+      crypto.getRandomValues = (<T extends Uint32Array>(into: T): T => (into.fill(++seed), into)) as typeof crypto.getRandomValues
+    })
+    for (let i = 0; i < 8; i++) {
       const before = await code()
       await page.keyboard.press('r')
       await page.waitForFunction((old) => document.querySelector('.code pre')?.textContent?.replace(/\s/g, '') !== old.replace(/\s/g, ''), before)
       await settle()
-      const spread = await page.screenshot({ clip }).then((png) => spreadOf(app, png.toString('base64')))
-      assert(spread > 0.04, `a flat picture: ${await code()}`)
+      const { spread } = await levels(app)
+      assert(spread > 0.1, `a flat picture, ${spread}: ${await code()}`)
       await page.screenshot({ path: `${OUT}surprise-${i}.png` })
     }
   })
@@ -400,40 +406,40 @@ await withApp(async (app: App) => {
       if (i > 0) await page.getByRole('button', { name: 'Sketches' }).click()
       await page.locator('dialog .cards').last().locator('.card-open').nth(i).click()
       await page.waitForTimeout(700)
-      const spread = await page.screenshot({ clip }).then((png) => spreadOf(app, png.toString('base64')))
-      assert(spread > 0.03, `starter ${i} is flat`)
+      const { spread } = await levels(app)
+      assert(spread > 0.1, `starter ${i} is flat, ${spread}`)
       assert.equal(await page.locator('.message.problem').count(), 0)
     }
   })
   console.log(`${steps} steps passed`)
 })
 
-/** Average brightness, 0 to 1. */
-async function lightOf(app: App, png: string): Promise<number> {
-  return (await brightness(app, png)).mean
-}
-
-/** Standard deviation of brightness, 0 to 1. */
-async function spreadOf(app: App, png: string): Promise<number> {
-  return (await brightness(app, png)).spread
-}
-
-function brightness({ page }: App, png: string): Promise<{ mean: number; spread: number }> {
-  return page.evaluate(async (data) => {
-    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob())
-    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d') as OffscreenCanvasRenderingContext2D
-    context.drawImage(bitmap, 0, 0)
-    const { data: p } = context.getImageData(0, 0, bitmap.width, bitmap.height)
-    let sum = 0
-    let square = 0
-    for (let i = 0; i < p.length; i += 4) {
-      const y = ((p[i] ?? 0) + (p[i + 1] ?? 0) + (p[i + 2] ?? 0)) / 765
-      sum += y
-      square += y * y
-    }
-    const n = p.length / 4
-    return { mean: sum / n, spread: Math.sqrt(Math.max(0, square / n - (sum / n) ** 2)) }
-  }, png)
+/** The whole picture behind the blocks. `spread` is taken for each colour alone: a rainbow can be equally bright all over. */
+function levels({ page }: App): Promise<{ light: number; spread: number }> {
+  return page.evaluate(
+    () =>
+      new Promise<{ light: number; spread: number }>((resolve) =>
+        // After the app has drawn this frame.
+        requestAnimationFrame(() => {
+          const context = new OffscreenCanvas(160, 100).getContext('2d') as OffscreenCanvasRenderingContext2D
+          context.drawImage(document.querySelector('#picture') as HTMLCanvasElement, 0, 0, 160, 100)
+          const { data } = context.getImageData(0, 0, 160, 100)
+          const n = data.length / 4
+          const channels = [0, 1, 2].map((channel) => {
+            let sum = 0
+            let square = 0
+            for (let i = channel; i < data.length; i += 4) {
+              const v = (data[i] ?? 0) / 255
+              sum += v
+              square += v * v
+            }
+            return { light: sum / n, spread: Math.sqrt(Math.max(0, square / n - (sum / n) ** 2)) }
+          })
+          const average = (key: 'light' | 'spread') => channels.reduce((sum, c) => sum + c[key], 0) / 3
+          resolve({ light: average('light'), spread: average('spread') })
+        }),
+      ),
+  )
 }
 
 /** Looks at every frame for a while: the average brightness, and the most any frame differed from the first. */

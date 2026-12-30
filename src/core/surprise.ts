@@ -1,8 +1,9 @@
 // Random sketches. The grammar makes every one valid; the ranges and the recipe keep them near
 // things that look good, and the judge in src/render/judge.ts throws out the dull ones.
 import { defOf } from './catalogue.ts'
-import { rangeOf } from './looks.ts'
+import { rangeOf, type Range } from './looks.ts'
 import { emptyProgram, makeBlock, makeChain, num, type Block, type Chain, type Program, type Value } from './program.ts'
+import { nearby } from './values.ts'
 
 export type Random = () => number
 
@@ -104,11 +105,8 @@ export function surpriseProgram(random: Random): Program {
     if (!param || arg?.kind !== 'number' || rangeOf(at.fn, param.name).step === 1) continue
     at.args[slot] = moving(arg.value, rangeOf(at.fn, param.name))
   }
-  function moving(value: number, range: { min: number; max: number }): Value {
-    // Narrower than a mover dropped by hand, so the sketch keeps the look it was given.
-    const near = { min: Math.max(range.min, value - (range.max - range.min) * 0.12), max: Math.min(range.max, value + (range.max - range.min) * 0.12) }
-    const low = Number(near.min.toFixed(2))
-    const high = Number(near.max.toFixed(2))
+  function moving(value: number, range: Range): Value {
+    const { low, high } = nearby(value, range, 0.12)
     return pick<Value>([
       [3, () => ({ kind: 'wave', low, high, speed: between(0.2, 0.9) })],
       [2, () => ({ kind: 'steps', values: [low, Number(value.toFixed(2)), high], fast: between(0.3, 1, 1), smooth: chance(0.6) ? 1 : 0, ease: null, offset: 0 })],
