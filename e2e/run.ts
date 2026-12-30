@@ -438,7 +438,6 @@ await withApp(async (app: App) => {
       assert.equal(await page.locator('.message.problem').count(), 0)
     }
   })
-  console.log(`${steps} steps passed`)
 })
 
 /** The whole picture behind the blocks. `spread` is taken for each colour alone: a rainbow can be equally bright all over. */

@@ -1101,7 +1101,8 @@ dialog a {
   right: -7px;
   z-index: 3;
 }
-.slot:has(> .tag-place > .tag.on) > .number {
+.slot:has(> .tag-place > .tag.on) > .number,
+.choosing .slot > .number {
   padding-right: 15px;
 }
 .slot.moving > .tag-place {
@@ -1141,6 +1142,9 @@ dialog a {
   fill: none;
   stroke: currentcolor;
   stroke-width: 2;
+}
+.tag circle {
+  fill: currentcolor;
 }
 .tag.on {
   background: #000;
@@ -1278,9 +1282,14 @@ body.carrying .tag:not(.on) {
   padding: 5px 10px;
   max-width: 60vw;
 }
+.messages.above .message:first-child {
+  margin-top: 0;
+}
 .messages.above {
-  top: 44px;
+  top: 8px;
   bottom: auto;
+  left: 12px;
+  transform: none;
   pointer-events: none;
 }
 .faders {
@@ -1372,8 +1381,9 @@ body.carrying .tag:not(.on) {
 
 .pads {
   flex: none;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 6px;
   padding: 0 12px 12px;
 }
@@ -1382,6 +1392,8 @@ body.carrying .tag:not(.on) {
 }
 .pad-place {
   position: relative;
+  flex: 1 1 84px;
+  max-width: 340px;
   height: clamp(76px, 16vh, 150px);
 }
 .pad-face {
@@ -1465,6 +1477,7 @@ body.carrying .tag:not(.on) {
 .column .learn > button:first-child {
   justify-content: flex-start;
   padding-top: 14px;
+  font-size: clamp(10px, 21cqw, 14px);
 }
 /* While a controller is set up the levels still show, so a knob that was just learned can be seen working. */
 .learning .fader {
@@ -1561,6 +1574,9 @@ body.carrying .tag:not(.on) {
     max-width: none;
     max-height: 32vh;
     top: 84px;
+  }
+  .messages.above {
+    top: 44px;
   }
   .bars {
     overflow-x: auto;

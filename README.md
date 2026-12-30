@@ -21,6 +21,31 @@ npm run dev
 
 `dist/` is a static site that works from any path. The camera, screen and microphone need `localhost` or HTTPS.
 
+## Perform
+
+![The picture with four sliders and a pad on it](docs/screenshots/perform.png)
+
+Point at a number, a block's light or an output's Show, and click the mark that appears. The number is now on a slider, the light on a pad. In the menu beside it the control gets a name and the number gets its low and high end, and the picture shows the end that is being set. One slider can hold several numbers, each with its own ends.
+
+![A slider called tiles, which moves four numbers](docs/screenshots/choose.png)
+
+P shows the picture with only those controls on it, and P leads back.
+
+- **Sliders** answer anywhere in their column of the picture, with as many fingers as there are.
+- **Pads** switch on a tap. Held longer, they go back when let go. The keys 1 to 8 hit them.
+- **T** taps the tempo, when something in the sketch goes by its beat.
+- **⌘Z** takes back the whole performance.
+
+**MIDI** starts with the MIDI button, and nothing asks for it before. Turn the knobs in the order they should have and hit the pads: each takes the next free place. To change one, click its place and move something else. The places belong to the browser, so one controller works for every sketch. A second controller gets places of its own. Web MIDI is in Chrome, Edge and Firefox, not in Safari.
+
+The choices are comments in the code, right behind what they are about, so Hydra runs the sketch as before:
+
+```js
+osc(6 /* slider 1 "melt": 4 to 12 */, 0.08, 1.1)
+  .modulate(noise(2), 0.35 /* slider 1 "melt": 0 to 0.9 */) /* pad 1 */
+  .out(o0)
+```
+
 ## What has no block
 
 Pasted code is read, never run. These have no block, and the app names each one with its line before anything is applied:
@@ -54,6 +79,12 @@ Of the 58 example sketches in Hydra's own repository, 51 convert to the same pic
 **A wave goes from one number to another.** In code it is an amplitude and an offset.
 
 **A block that is switched off is a comment in the code**, and is read back as a block.
+
+**A knob never makes its slider jump.** A real knob rarely stands where the slider does. Each turn moves the slider by the same share of the way that is left, so both reach the end together and agree from there on. A finger on the screen works the same way, and so do several numbers on one slider.
+
+**A slider moves what a number rests on.** On a wave or steps it shifts the whole movement. A formula has no such number, and the slider says so. A slider or pad goes with its block when the block is removed.
+
+**A pad hit compiles nothing.** Switching a block means another shader, and compiling one stops the picture for up to a tenth of a second. While performing, the shaders for the next hits are made ready in the background.
 
 **Links keep the sketch after the `#`**, so it is not sent to a server. "Open in Hydra" uses Hydra's own `?code=` format. Hydra's server refuses long addresses, so past 8,000 characters there is no link and the app says why.
 

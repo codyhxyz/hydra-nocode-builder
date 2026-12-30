@@ -219,9 +219,9 @@ export function openInHydra(): void {
 
 export const toggleCode = (): void => setState({ codeShown: !getState().codeShown })
 export function toggleBlocks(): void {
-  const uiHidden = !getState().uiHidden
-  setState({ uiHidden })
-  if (uiHidden) notify('H shows the blocks')
+  const { uiHidden, performing } = getState()
+  setState({ uiHidden: !uiHidden })
+  if (!uiHidden) notify(performing ? 'H shows the controls' : 'H shows the blocks')
 }
 
 export function togglePerforming(): void {

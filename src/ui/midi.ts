@@ -26,7 +26,8 @@ async function connect(): Promise<void> {
     const refused = error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError')
     return fail(refused ? 'MIDI is not allowed for this page' : `MIDI did not start: ${error instanceof Error ? error.message : String(error)}`)
   }
-  access.addEventListener('statechange', () => void follow(true))
+  // While a controller is set up its name is on screen anyway.
+  access.addEventListener('statechange', () => void follow(getState().learning === null))
   await follow(false)
 }
 

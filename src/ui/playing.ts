@@ -39,7 +39,8 @@ export function settle(): void {
 
 beforeFrame.add(() => {
   if (moved.size === 0) return
-  showNow(withNumbers(getState().program, moved))
+  const { program, preview } = getState()
+  if (!preview) showNow(withNumbers(program, moved))
   if (performance.now() - lastWritten >= WRITE_EVERY) settle()
 })
 

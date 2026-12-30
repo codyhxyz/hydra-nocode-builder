@@ -3,7 +3,8 @@ import { afterHits, hit, isLit, livingBlocks, nameControl, padWith, putOnPad, pu
 import { generate, lineText, toCode } from '../src/core/codegen.ts'
 import { duplicate, find, keepIds, nudge, program as read, remove, setArg, updateBlock } from '../src/core/edit.ts'
 import { parseFormula } from '../src/core/formula.ts'
-import { codeInLink, shareLink } from '../src/core/links.ts'
+import { creditOf, readHydraSketches } from '../src/core/hydraSketches.ts'
+import { codeInLink, encodeSketch, shareLink } from '../src/core/links.ts'
 import { parseCode } from '../src/core/parse.ts'
 import { everyBlock, num, type Program } from '../src/core/program.ts'
 import { restingValue } from '../src/core/values.ts'
@@ -81,6 +82,21 @@ describe('choices in the code', () => {
     expect(said('osc(6) /* pad 1 */.out(o0)')).toEqual([['Comment left out', false]])
     expect(said('osc(6).rotate(1) /* slider 1: 0 to 1 */.out(o0)')).toEqual([['Comment left out', false]])
     expect(said('osc(6 /* slider 9: 0 to 1 */).out(o0)')).toEqual([['There are 8 sliders', false]])
+  })
+  test('stand beside the artist and licence of a sketch from elsewhere', () => {
+    const [sketch] = readHydraSketches([{ sketch_id: 'x', code: encodeSketch('// Silk and ink\n// by Someone\n// someone.example\n\nosc(6).rotate(1).out()') }])
+    if (!sketch) throw new Error('no sketch')
+    const top = sketch.code.slice(0, sketch.code.indexOf('\nosc'))
+    expect(top).toContain('licensed with CC BY-NC-SA 4.0')
+    let p = read(sketch.code)
+    p = putOnSlider(p, { block: id(p, 'osc'), index: 0, low: 1, high: 10 }, 1)
+    p = putOnPad(p, { block: id(p, 'rotate') }, 1)
+    const written = toCode(p)
+    expect(written.trim()).toBe(`${top.trim()}\n\nosc(6 /* slider 1: 1 to 10 */)\n  .rotate(1) /* pad 1 */\n  .out(o0)`)
+    const { program, issues } = parseCode(written)
+    expect(issues).toEqual([])
+    expect(toCode(program as Program)).toBe(written)
+    expect(creditOf(written)).toEqual(sketch.credit)
   })
   test('cannot break out of their comment through a name', () => {
     let p = read('osc(6).out(o0)')

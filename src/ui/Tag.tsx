@@ -110,7 +110,14 @@ function Tag({ kind, slot, label, stuck = false, onPut, children }: TagProps) {
 
 const Icon = ({ kind }: { kind: 'slider' | 'pad' }) => (
   <svg viewBox="0 0 12 12" aria-hidden="true">
-    {kind === 'slider' ? <path d="M6 1v10M2.5 4h7" /> : <path d="M2 2h8v8H2z" />}
+    {kind === 'slider' ? (
+      <>
+        <path d="M0 6h12" />
+        <circle cx="8" cy="6" r="2" />
+      </>
+    ) : (
+      <path d="M2 2h8v8H2z" />
+    )}
   </svg>
 )
 
@@ -126,7 +133,9 @@ function Menu({ label, onClose, children }: { label: string; onClose: () => void
     element.showPopover()
     const at = mark.getBoundingClientRect()
     const { height } = element.getBoundingClientRect()
-    element.style.left = `${Math.min(at.right + 8, window.innerWidth - MENU_WIDTH - 8)}px`
+    // Beside the whole stack, so the other marks stay in sight.
+    const edge = Math.max(at.right, mark.closest('.output-stack')?.getBoundingClientRect().right ?? 0)
+    element.style.left = `${Math.min(edge + 8, window.innerWidth - MENU_WIDTH - 8)}px`
     element.style.top = `${Math.max(8, Math.min(at.top - 8, window.innerHeight - height - 8))}px`
   }, [])
   return (

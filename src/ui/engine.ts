@@ -26,6 +26,8 @@ const say = (error: unknown): void => setState({ problem: error instanceof Error
 
 /** How many ways of switching the pads have their shaders ready. */
 const READY = 64
+/** Whether pads can be hit now, on screen or on a controller. */
+const playable = (): boolean => getState().performing || getState().midi.status === 'on'
 let followed: Program | null = null
 let expected: Program | null = null
 
@@ -42,8 +44,8 @@ export function showNow(program: Program): void {
 }
 
 function follow(): void {
-  const { program, preview, performing } = getState()
-  if (performing && program !== expected) {
+  const { program, preview } = getState()
+  if (playable() && program !== expected) {
     expected = program
     stage.expect(afterHits(program, READY))
   }
@@ -90,7 +92,7 @@ function loop(at: number): void {
       say(error)
     }
   }
-  if (performing) {
+  if (playable()) {
     try {
       stage.warm()
     } catch (error) {

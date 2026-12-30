@@ -23,8 +23,8 @@ export const STARTERS: Starter[] = [
     name: 'Rose window',
     code: `voronoi(9 /* slider 1 "glass": 3 to 25 */, 0.3, 0.7)
   .color(0.9, 0.25, 0.8)
-  .add(osc(5, 0.05, 1.8), 0.55) /* pad 1 "stripes" */
-  .modulateScale(osc(3), 0.5 /* slider 2 "swell": 0 to 1.5 */)
+  .add(osc(5, 0.05, 1.8), 0.55)
+  .modulateScale(osc(3), 0.5 /* slider 2 "swell": 0 to 1.5 */) /* pad 1 "swell" */
   .kaleid(8 /* slider 3 "petals": 3 to 16 */) /* pad 2 "mirror" */
   .contrast(1.5)
   .out(o0)`,
@@ -82,12 +82,12 @@ osc([5, 12, 30].fast(0.5), 0.1, [0.6, 1.8].smooth())
     code: `gradient(0.6)
   .hue(() => time * 0.05)
   .modulate(noise(1.5, 0.2), 0.5 /* slider 2 "drift": 0 to 1.5 */)
-  .pixelate(32 /* slider 1 "tiles": 6 to 64 */, 18 /* slider 1 "tiles": 4 to 36 */) /* pad 1 "tiles" */
+  .pixelate(32 /* slider 1 "tiles": 6 to 64 */, 18 /* slider 1 "tiles": 4 to 36 */)
   .mult(
     shape(4, 0.85, 0.02)
       .repeat(32 /* slider 1 "tiles": 6 to 64 */, 18 /* slider 1 "tiles": 4 to 36 */),
     1
-  ) /* pad 2 "gaps" */
+  ) /* pad 1 "gaps" */
   .out(o0)`,
   },
   {

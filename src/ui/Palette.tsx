@@ -281,6 +281,7 @@ function Monitors() {
   const outputs = useStore((s) => s.program.outputs)
   const speed = useStore((s) => s.program.speed)
   const bpm = useStore((s) => s.program.bpm)
+  const choosing = useStore((s) => s.choosing)
   const set = (name: 'speed' | 'bpm', value: number) => change({ ...getState().program, [name]: Math.max(0, value) }, { merge: name, patch: afterEdit() })
   return (
     <>
@@ -296,7 +297,7 @@ function Monitors() {
         </span>
         <span className="tile-name">all</span>
       </button>
-      <div className="clock">
+      <div className={`clock${choosing ? ' choosing' : ''}`}>
         <div className="slot">
           <NumberField label="speed" value={speed} range={CLOCK_RANGE.speed} onChange={(v) => set('speed', v)} />
           <SliderTag block="speed" index={0} />
