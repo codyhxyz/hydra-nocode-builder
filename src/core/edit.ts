@@ -1,14 +1,14 @@
 // Edits to a program. Each takes a program and returns a new one, so undo is a list of programs.
 import { defOf } from './catalogue.ts'
 import { parseCode } from './parse.ts'
-import { chainsWithin, DEFAULT_BPM, DEFAULT_SPEED, everyBlock, everyChain, makeBlock, makeChain, newId, OUTPUTS, SOURCES, type Block, type Chain, type OutputId, type Program, type SourceId, type SourceInit, type Value } from './program.ts'
+import { restingValue } from './values.ts'
+import { chainsWithin, everyBlock, everyChain, makeBlock, makeChain, newId, num, OUTPUTS, SOURCES, type Block, type Chain, type MoverKind, type OutputId, type Program, type SourceId, type SourceInit, type Value } from './program.ts'
 
 /** What can be picked up and carried. */
 export type Payload =
   | { kind: 'transforms'; blocks: Block[] }
   | { kind: 'chain'; chain: Chain; init?: SourceInit }
-  | { kind: 'mover'; mover: Exclude<Value['kind'], 'number'>; value: Value | null }
-  | { kind: 'setting'; name: 'speed' | 'bpm' }
+  | { kind: 'mover'; mover: MoverKind; value: Value | null; origin?: { block: string; index: number } }
 
 /** Where it can be put down. */
 export type Target =
@@ -42,6 +42,10 @@ function mapChains(program: Program, edit: (chain: Chain) => Chain): Program {
     outputs[out] = edited
   }
   return changed ? { ...program, outputs } : program
+}
+
+function without<T extends object>(record: T, key: keyof T): T {
+  return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key)) as T
 }
 
 /** Like the edits below, but a missing block or chain is a bug and says so. */
@@ -103,9 +107,7 @@ function detach(program: Program, id: string): Program {
   if (place.index > 0) return mapChains(program, (chain) => (chain.id === place.chain.id ? { ...chain, transforms: chain.transforms.filter((b) => b.id !== id) } : chain))
   const { holder } = place
   if ('block' in holder) return updateBlock(program, holder.block.id, (block) => ({ ...block, input: null }))
-  const outputs = { ...program.outputs }
-  delete outputs[holder.output]
-  return { ...program, outputs }
+  return { ...program, outputs: without(program.outputs, holder.output) }
 }
 
 /** The picture is never blank: with no stack left, a plain one appears, and the screen shows a stack that exists. */
@@ -125,9 +127,7 @@ function dropUnusedSources(program: Program): Program {
   for (const block of everyBlock(program)) if (block.texture) read.add(block.texture)
   const unused = SOURCES.filter((id) => program.sources[id] && !read.has(id))
   if (unused.length === 0) return program
-  const sources = { ...program.sources }
-  for (const id of unused) delete sources[id]
-  return { ...program, sources }
+  return { ...program, sources: unused.reduce(without, program.sources) }
 }
 
 export const remove = (program: Program, id: string): Program => settle(detach(program, id))
@@ -156,7 +156,9 @@ export function drop(program: Program, payload: Payload, target: Target, from: s
   if (payload.kind === 'mover' && target.kind === 'slot') {
     const place = find(program, target.block)
     if (!place) throw new Error(`block ${target.block} is not in the program`)
-    return setArg(program, target.block, target.index, payload.value ?? moverFor(place.block, target.index))
+    const { origin, value } = payload
+    if (origin && value) program = setArg(program, origin.block, origin.index, num(restingValue(value)))
+    return setArg(program, target.block, target.index, value ?? moverFor(place.block, target.index))
   }
   if (payload.kind !== 'chain') throw new Error(`a ${payload.kind} cannot be dropped`)
   return dropChain(program, payload, target, from)
@@ -228,9 +230,6 @@ export function duplicate(program: Program, id: string): { program: Program; cop
   const copy = copyBlock(place.block)
   return { program: dropTransforms(program, [copy], { kind: 'gap', chain: place.chain.id, after: id }, null), copy: copy.id }
 }
-
-export const setSetting = (program: Program, name: 'speed' | 'bpm', value: number): Program => ({ ...program, [name]: value })
-export const resetSetting = (program: Program, name: 'speed' | 'bpm'): Program => setSetting(program, name, name === 'speed' ? DEFAULT_SPEED : DEFAULT_BPM)
 
 /** Gives the blocks of a re-read program the identities they had, so selection survives typing in the code. */
 export function keepIds(before: Program, after: Program): Program {

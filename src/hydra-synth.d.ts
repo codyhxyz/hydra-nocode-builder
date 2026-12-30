@@ -63,6 +63,7 @@ declare module 'hydra-synth' {
     getCurrent(): Framebuffer2D
   }
   export interface HydraSource extends HydraTexture {
+    tick(time: number): void
     init(options: { src: TexImageSource; dynamic?: boolean }): void
     clear(): void
   }

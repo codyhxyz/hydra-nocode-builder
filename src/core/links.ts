@@ -8,10 +8,10 @@ export const HYDRA_URL_LIMIT = 8000
 export const encodeSketch = (code: string): string => btoa(encodeURIComponent(code))
 export const decodeSketch = (encoded: string): string => decodeURIComponent(atob(encoded))
 
-export function hydraLink(code: string): string {
+/** Null when the link would be longer than Hydra's server accepts. */
+export function hydraLink(code: string): string | null {
   const url = `${HYDRA_URL}?${new URLSearchParams({ code: encodeSketch(code) })}`
-  if (url.length > HYDRA_URL_LIMIT) throw new Error('Too long for a Hydra link')
-  return url
+  return url.length > HYDRA_URL_LIMIT ? null : url
 }
 
 /** The code sits behind the `#`, so it stays in the browser and has no server's length limit. */
