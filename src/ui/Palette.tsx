@@ -7,13 +7,12 @@ import { parseFormula } from '../core/formula.ts'
 import { freshBlock, WORDS } from '../core/looks.ts'
 import { makeBlock, makeChain, OUTPUTS, type Block, type Chain, type MoverKind, type OutputId, type SourceInit, type Value } from '../core/program.ts'
 import { TEST_CARD } from '../core/testcard.ts'
-import { moverAround } from '../core/values.ts'
 import { place, show } from './actions.ts'
 import { press } from './drag.ts'
 import { eachFrame, now } from './engine.ts'
 import { NumberField } from './NumberField.tsx'
 import { MOVERS } from './Slot.tsx'
-import { change, getState, useStore } from './store.ts'
+import { afterEdit, change, getState, useStore } from './store.ts'
 import { Thumb } from './Thumb.tsx'
 
 type Group = 'output' | Kind | 'number'
@@ -39,6 +38,16 @@ const MOVER_WORDS: Record<MoverKind, string> = {
   formula: 'expression math code',
 }
 
+/** What each number block draws in the palette, between 0 and 1. */
+const SCOPES: Record<MoverKind, Value> = {
+  steps: { kind: 'steps', values: [0.1, 0.5, 0.9, 0.3], fast: 4, smooth: 0, ease: null, offset: 0 },
+  wave: { kind: 'wave', low: 0.1, high: 0.9, speed: 4 },
+  climb: { kind: 'climb', from: 0, speed: 0.8 },
+  mouse: { kind: 'mouse', axis: 'x', low: 0, high: 1 },
+  sound: { kind: 'sound', band: 0, low: 0, high: 1 },
+  formula: { kind: 'formula', code: parseFormula('0.5 + 0.4 * Math.sin(time * 3) * Math.cos(time * 8)') },
+}
+
 const DEVICES: { name: string; init: SourceInit; words: string }[] = [
   { name: 'camera', init: { kind: 'camera', index: 0 }, words: 'webcam video face' },
   { name: 'screen', init: { kind: 'screen' }, words: 'window tab share desktop' },
@@ -55,7 +64,8 @@ const blockTile = (block: Block, group: Group, name = block.fn): Tile => ({
 })
 
 const FIXED: Tile[] = [
-  ...[...CATALOGUE.values()].filter((def) => !def.takesTexture).map((def) => blockTile(freshBlock(def.name), def.kind)),
+  // Hydra's order, except that the function a group is named after comes first.
+  ...[...CATALOGUE.values()].filter((def) => !def.takesTexture).sort((a, b) => Number(b.name === b.kind) - Number(a.name === a.kind)).map((def) => blockTile(freshBlock(def.name), def.kind)),
   ...DEVICES.map(({ name, init, words }): Tile => ({
     key: name,
     group: 'source',
@@ -70,7 +80,7 @@ const FIXED: Tile[] = [
     name: mover,
     words: MOVER_WORDS[mover],
     payload: () => ({ kind: 'mover', mover, value: null }),
-    face: { mover: moverAround(mover, mover === 'climb' ? 0 : 0.5, { min: -0.8, max: 1.8 }, parseFormula('0.5 + 0.4 * Math.sin(time) * Math.cos(time * 2.7)')) },
+    face: { mover: SCOPES[mover] },
   })),
 ]
 
@@ -266,7 +276,7 @@ function Monitors() {
   const outputs = useStore((s) => s.program.outputs)
   const speed = useStore((s) => s.program.speed)
   const bpm = useStore((s) => s.program.bpm)
-  const set = (name: 'speed' | 'bpm', value: number) => change({ ...getState().program, [name]: Math.max(0, value) }, { merge: name, patch: { editing: null } })
+  const set = (name: 'speed' | 'bpm', value: number) => change({ ...getState().program, [name]: Math.max(0, value) }, { merge: name, patch: afterEdit() })
   return (
     <>
       {OUTPUTS.map((out) => (

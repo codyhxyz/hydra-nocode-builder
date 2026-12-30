@@ -2,24 +2,20 @@
 import { defOf } from '../core/catalogue.ts'
 import { toCode } from '../core/codegen.ts'
 import { drop, duplicate, find, freeOutput, freeSource, nudge, program as read, remove, setArg, updateBlock, type Payload, type Target } from '../core/edit.ts'
-import { parseFormula } from '../core/formula.ts'
 import { hydraLink, shareLink } from '../core/links.ts'
 import { freshBlock, rangeOf } from '../core/looks.ts'
 import { makeChain, tidy, type Block, type MoverKind, type OutputId, type Program, type SourceId, type SourceInit, type Value } from '../core/program.ts'
 import { moverAround, restingValue } from '../core/values.ts'
 import { asksFirst } from '../render/media.ts'
 import { media, snapshot } from './engine.ts'
-import { change, getState, newGesture, notify, save, setState } from './store.ts'
+import { afterEdit, change, getState, newGesture, notify, save, setState } from './store.ts'
 
 /** The mover a slot gets, set around the number that is there. */
 export function moverForSlot(kind: MoverKind, block: Block, index: number): Value {
   const param = defOf(block.fn).params[index]
   const current = block.args[index]
   if (!param || !current) throw new Error(`${block.fn} has no slot ${index}`)
-  const value = restingValue(current)
-  const range = rangeOf(block.fn, param.name)
-  const reach = tidy(Math.round((range.max - range.min) * 15) / 100)
-  return moverAround(kind, value, range, parseFormula(`${tidy(value)} + ${reach} * Math.sin(time) * Math.cos(time * 0.7)`))
+  return moverAround(kind, restingValue(current), rangeOf(block.fn, param.name))
 }
 
 export function dropped(program: Program, payload: Payload, target: Target, from: string | null): Program {
@@ -39,7 +35,7 @@ const landed = (payload: Payload, target: Target): string | null => {
 export function commitDrop(payload: Payload, target: Target, from: string | null): void {
   newGesture()
   const next = dropped(getState().program, payload, target, from)
-  change(next, { patch: { drag: null, preview: null, editing: null, selected: landed(payload, target), ...(target.kind === 'slot' ? { slot: { block: target.block, index: target.index } } : {}) } })
+  change(next, { patch: { drag: null, preview: null, ...afterEdit(), selected: landed(payload, target), ...(target.kind === 'slot' ? { slot: { block: target.block, index: target.index } } : {}) } })
   startWhatWasAsked(payload)
 }
 
@@ -88,37 +84,37 @@ export function removeBlock(id: string): void {
   // Selection moves to the neighbour above, so Delete can be pressed again.
   const above = at.index > 0 ? ([at.chain.source, ...at.chain.transforms][at.index - 1]?.id ?? null) : 'block' in at.holder ? at.holder.block.id : null
   newGesture()
-  change(remove(program, id), { patch: { selected: above, editing: null } })
+  change(remove(program, id), { patch: { selected: above, ...afterEdit() } })
 }
 
 /** Takes several blocks out in one step, for a run of blocks carried to the palette. */
 export function removeBlocks(ids: string[]): void {
   newGesture()
-  change(ids.reduce(remove, getState().program), { patch: { selected: null, editing: null } })
+  change(ids.reduce(remove, getState().program), { patch: { selected: null, ...afterEdit() } })
 }
 
 export function duplicateBlock(id: string): void {
   const result = duplicate(getState().program, id)
   if (!result) return notify('All four outputs are in use')
   newGesture()
-  change(result.program, { patch: { selected: result.copy, editing: null } })
+  change(result.program, { patch: { selected: result.copy, ...afterEdit() } })
 }
 
 export function nudgeBlock(id: string, by: -1 | 1): void {
   newGesture()
-  change(nudge(getState().program, id, by), { patch: { editing: null } })
+  change(nudge(getState().program, id, by), { patch: afterEdit() })
 }
 
 export function toggleBlock(id: string): void {
   newGesture()
   change(
     updateBlock(getState().program, id, (block) => ({ ...block, on: !block.on })),
-    { patch: { editing: null } },
+    { patch: afterEdit() },
   )
 }
 
 export function setValue(block: string, index: number, value: Value): void {
-  change(setArg(getState().program, block, index, value), { merge: `${block}.${index}`, patch: { slot: { block, index }, editing: null } })
+  change(setArg(getState().program, block, index, value), { merge: `${block}.${index}`, patch: { slot: { block, index }, ...afterEdit() } })
 }
 
 export function takeMoverOut(block: string, index: number): void {
@@ -135,7 +131,7 @@ export function putMoverIn(kind: MoverKind, block: string, index: number): void 
 export function show(output: OutputId | 'all'): void {
   const { program } = getState()
   newGesture()
-  if (output === 'all' || program.outputs[output]) return change({ ...program, shown: output }, { patch: { editing: null } })
+  if (output === 'all' || program.outputs[output]) return change({ ...program, shown: output }, { patch: afterEdit() })
   addStack(output)
 }
 
@@ -148,7 +144,7 @@ export function addStack(output: OutputId | null = freeOutput(getState().program
 
 export function setSource(id: SourceId, init: SourceInit): void {
   const { program } = getState()
-  change({ ...program, sources: { ...program.sources, [id]: init } }, { merge: `source.${id}`, patch: { editing: null } })
+  change({ ...program, sources: { ...program.sources, [id]: init } }, { merge: `source.${id}`, patch: { ...afterEdit() } })
 }
 
 /** Replaces the whole sketch. */

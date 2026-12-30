@@ -259,7 +259,8 @@ button {
 .block.off > .block-body > .block-head > .block-name {
   color: var(--tone);
 }
-.block.off > .block-body > .slots {
+.block.off > .block-body > .slots,
+.block.off > .mouth > .stack {
   opacity: 0.6;
 }
 
@@ -1066,12 +1067,14 @@ dialog a {
     max-height: 32vh;
     top: 84px;
   }
+  .bars {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
   .bar {
-    padding: 0 5px;
-    font-size: 12px;
+    flex: none;
   }
   .bars input {
-    flex-basis: 74px;
-    padding: 0 6px;
+    flex-basis: 84px;
   }
 }

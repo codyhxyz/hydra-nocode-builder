@@ -10,7 +10,7 @@ import { media } from './engine.ts'
 import { NumberField } from './NumberField.tsx'
 import { Outline } from './Outline.tsx'
 import { Slot } from './Slot.tsx'
-import { change, getState, newGesture, setState, useStore } from './store.ts'
+import { afterEdit, change, getState, newGesture, setState, useStore } from './store.ts'
 import { Thumb } from './Thumb.tsx'
 
 export function Stacks() {
@@ -183,7 +183,7 @@ function TexturePick({ block }: { block: Block }) {
         newGesture()
         change(
           updateBlock(getState().program, block.id, (b) => ({ ...b, texture: event.target.value as TextureId })),
-          { patch: { editing: null } },
+          { patch: afterEdit() },
         )
       }}
     >

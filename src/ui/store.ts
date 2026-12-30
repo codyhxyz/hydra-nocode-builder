@@ -118,11 +118,14 @@ export function change(program: Program, options: { merge?: string; patch?: Part
   writeCurrent(toCode(program))
 }
 
+/** Moving a block closes the code field, unless it holds text that is not in the blocks yet. */
+export const afterEdit = (): Partial<State> => (state.editing?.applied === false ? {} : { editing: null })
+
 function travel(from: 'past' | 'future', to: 'past' | 'future'): void {
   const program = state[from].at(-1)
   if (!program) return
   merging = null
-  setState({ program, [from]: state[from].slice(0, -1), [to]: [...state[to], state.program], editing: null })
+  setState({ program, [from]: state[from].slice(0, -1), [to]: [...state[to], state.program], ...afterEdit() })
   writeCurrent(toCode(program))
 }
 export const undo = (): void => travel('past', 'future')

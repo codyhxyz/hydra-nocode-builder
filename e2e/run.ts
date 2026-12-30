@@ -2,6 +2,7 @@
 // The sketch runs at speed 0, so the picture stands still and every changed pixel comes from an edit.
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
+import { CATALOGUE } from '../src/core/catalogue.ts'
 import { shareLink } from '../src/core/links.ts'
 import { withApp, type App } from './app.ts'
 
@@ -22,10 +23,12 @@ await withApp(async (app: App) => {
   /** The part of the picture that no block, code or palette covers. */
   const clip = { x: 440, y: 260, width: 520, height: 330 }
   const settle = () => page.waitForTimeout(250)
-  const picture = async (): Promise<string> => {
+  /** All of the picture between the blocks and the code, for blocks that only change its edges. */
+  const tall = { x: 360, y: 50, width: 560, height: 580 }
+  const picture = async (area = clip): Promise<string> => {
     await page.mouse.move(700, 20)
     await settle()
-    return (await page.screenshot({ clip })).toString('base64')
+    return (await page.screenshot({ clip: area })).toString('base64')
   }
   /** Share of pixels that differ visibly, 0 to 1. */
   const difference = (a: string, b: string) =>
@@ -150,7 +153,7 @@ await withApp(async (app: App) => {
   await step('a number block drops into a number slot and moves the picture', async () => {
     await group('number')
     await drag(await centre('[data-tile="mouse"]'), await centre('[data-stacks] [aria-label="rotate"] [data-slot]'))
-    assert.match(await code(), /\.rotate\(\(\) => mouse\.x \/ width \* 1\.88 - 0\.54\)/)
+    assert.match(await code(), /\.rotate\(\(\) => mouse\.x \/ width \* 0\.4 \+ 0\.2\)/)
     await page.mouse.move(460, 300)
     await settle()
     const left = (await page.screenshot({ clip })).toString('base64')
@@ -247,6 +250,43 @@ await withApp(async (app: App) => {
     assert.equal(await code(), before)
   })
 
+  await step('every Hydra function compiles on the graphics card', async () => {
+    await page.getByRole('button', { name: 'Edit', exact: true }).click()
+    for (const def of CATALOGUE.values()) {
+      const inside = [...(def.takesTexture ? ['o0'] : def.takesChain ? ['noise(3)'] : []), ...def.params.map((_, i) => (i % 2 ? '() => Math.sin(time) + 2' : '[1, 2].smooth()'))].join(', ')
+      await page.locator('.code textarea').fill(def.kind === 'source' ? `${def.name}(${inside}).out()` : `osc(12).${def.name}(${inside}).out()`)
+      await page.waitForTimeout(60)
+      assert.equal(await page.locator('.message.problem').count(), 0, `${def.name}: ${await page.locator('.message.problem').allInnerTexts()}`)
+      assert.equal(await page.locator('.issues').count(), 0, `${def.name} was not read`)
+    }
+    await page.getByRole('button', { name: 'Done' }).click()
+  })
+
+  await step('every block in the palette changes the big picture, as it comes', async () => {
+    await goto(hashOf(SKETCH))
+    const before = await picture(tall)
+    const weak: string[] = []
+    const waits = ['camera', 'screen'] // They need a person to agree first.
+    for (const name of await page.locator('[data-tile]').evaluateAll((tiles) => tiles.map((t) => (t as HTMLElement).dataset.tile ?? ''))) {
+      if (!CATALOGUE.has(name) || waits.includes(name)) continue
+      await page.locator(`[data-tile="${name}"]`).first().evaluate((tile: HTMLElement) => tile.click())
+      const after = await picture(tall)
+      const [changed, light] = [await difference(before, after), await lightOf(app, after)]
+      if (changed < 0.03 || light < 0.03) weak.push(`${name}: changed ${changed.toFixed(3)}, light ${light.toFixed(3)}`)
+      await page.keyboard.press('ControlOrMeta+z')
+    }
+    assert.deepEqual(weak, [])
+  })
+
+  await step('a refused microphone says so', async () => {
+    await goto(hashOf(SKETCH))
+    await group('number')
+    await drag(await centre('[data-tile="sound"]'), await centre('[data-stacks] [aria-label="rotate"] [data-slot]'))
+    await page.locator('.mover .problem').waitFor()
+    assert.match(await code(), /a\.fft\[0\]/)
+    await page.screenshot({ path: `${OUT}microphone.png` })
+  })
+
   await step('surprise me makes a lively picture every time', async () => {
     for (let i = 0; i < 4; i++) {
       const before = await code()
@@ -275,8 +315,17 @@ await withApp(async (app: App) => {
   console.log(`${steps} steps passed`)
 })
 
+/** Average brightness, 0 to 1. */
+async function lightOf(app: App, png: string): Promise<number> {
+  return (await brightness(app, png)).mean
+}
+
 /** Standard deviation of brightness, 0 to 1. */
-function spreadOf({ page }: App, png: string): Promise<number> {
+async function spreadOf(app: App, png: string): Promise<number> {
+  return (await brightness(app, png)).spread
+}
+
+function brightness({ page }: App, png: string): Promise<{ mean: number; spread: number }> {
   return page.evaluate(async (data) => {
     const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob())
     const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d') as OffscreenCanvasRenderingContext2D
@@ -290,6 +339,6 @@ function spreadOf({ page }: App, png: string): Promise<number> {
       square += y * y
     }
     const n = p.length / 4
-    return Math.sqrt(Math.max(0, square / n - (sum / n) ** 2))
+    return { mean: sum / n, spread: Math.sqrt(Math.max(0, square / n - (sum / n) ** 2)) }
   }, png)
 }

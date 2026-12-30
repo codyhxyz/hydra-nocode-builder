@@ -2,7 +2,7 @@
 import type { Expression } from 'acorn'
 import arrays from '../../node_modules/hydra-synth/src/lib/array-utils.js'
 import easing from '../../node_modules/hydra-synth/src/lib/easing-functions.js'
-import { constantOf, evaluateFormula, formulaFrom, readBand, soundBand, usesSound, type FormulaEnv } from './formula.ts'
+import { constantOf, evaluateFormula, formulaFrom, parseFormula, readBand, soundBand, usesSound, type FormulaEnv } from './formula.ts'
 import { tidy, type Block, type MoverKind, type Value } from './program.ts'
 
 // Hydra adds fast, smooth, ease and offset to Array.prototype itself, when it starts.
@@ -171,24 +171,27 @@ function sineSpeed(node: Expression): number | null {
   return inner.scale
 }
 
-/** A mover that starts out around the number it replaces, spread over a sensible share of the slot's range. */
-export function moverAround(kind: MoverKind, value: number, range: { min: number; max: number }, formula: Extract<Value, { kind: 'formula' }>['code']): Value {
-  const reach = (range.max - range.min) * 0.15
-  const low = tidy(Math.round(Math.max(range.min, value - reach) * 100) / 100)
-  const high = tidy(Math.round(Math.min(range.max, value + reach) * 100) / 100)
+/** A mover that starts out around the number it replaces, so the picture stays recognisable. */
+export function moverAround(kind: MoverKind, value: number, range: { min: number; max: number; step: number }): Value {
+  const span = range.max - range.min
+  // Half the number itself, but enough to see and not more than a sixth of the slot's range.
+  const reach = Math.min(span * 0.15, Math.max(value === 0 ? span * 0.15 : Math.abs(value) / 2, range.step * 5))
+  const round = (n: number) => tidy(Number(n.toFixed(range.step < 0.01 ? 3 : 2)))
+  const low = round(Math.max(range.min, value - reach))
+  const high = round(Math.min(range.max, value + reach))
   switch (kind) {
     case 'steps':
       return { kind, values: [low, tidy(value), high], fast: 1, smooth: 0, ease: null, offset: 0 }
     case 'wave':
       return { kind, low, high, speed: 1 }
     case 'climb':
-      return { kind, from: tidy(value), speed: tidy(Math.round((range.max - range.min) * 2) / 100) }
+      return { kind, from: tidy(value), speed: round(span * 0.02) }
     case 'mouse':
       return { kind, axis: 'x', low, high }
     case 'sound':
       return { kind, band: 0, low: tidy(value), high }
     case 'formula':
-      return { kind, code: formula }
+      return { kind, code: parseFormula(`${tidy(value)} + ${round(reach)} * Math.sin(time) * Math.cos(time * 0.7)`) }
   }
 }
 

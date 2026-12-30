@@ -1,7 +1,7 @@
 import { seeded, surpriseProgram } from '../core/surprise.ts'
 import type { Program } from '../core/program.ts'
 import { measure, score } from '../render/judge.ts'
-import { thumbs } from './engine.ts'
+import { stage, thumbs } from './engine.ts'
 import { change, newGesture, setState } from './store.ts'
 
 const TRIES = 14
@@ -17,7 +17,7 @@ export function surprise(): void {
   let tries = 0
   const next = () => {
     const program = surpriseProgram(random)
-    const found = score(measure(thumbs.hydra, program))
+    const found = score(measure(thumbs.hydra, program, stage.env.time))
     if (!best || found > best.score) best = { program, score: found }
     if (best.score < GOOD && ++tries < TRIES) return void requestAnimationFrame(next)
     looking = false

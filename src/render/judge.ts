@@ -24,9 +24,10 @@ export interface Verdict {
   flicker: number
 }
 
-export function measure(hydra: Hydra, program: Program): Verdict {
+/** `time` is when the sketch would come on screen, since a moving sketch looks different later. */
+export function measure(hydra: Hydra, program: Program, time: number): Verdict {
   const { regl, generator } = hydra
-  const env: FormulaEnv = { time: 20, bpm: program.bpm, width: WIDTH, height: HEIGHT, mouse: { x: WIDTH / 2, y: HEIGHT / 2 }, fft: [0.3, 0.3, 0.3, 0.3] }
+  const env: FormulaEnv = { time, bpm: program.bpm, width: WIDTH, height: HEIGHT, mouse: { x: WIDTH / 2, y: HEIGHT / 2 }, fft: [0.3, 0.3, 0.3, 0.3] }
   const used = OUTPUTS.flatMap((out, i) => {
     const chain = program.outputs[out]
     const output = hydra.o[i]
@@ -90,4 +91,4 @@ const within = (value: number, low: number, high: number, slack: number): number
 
 /** 0 to 1. A picture that fails on any one count scores near 0. */
 export const score = (v: Verdict): number =>
-  within(v.light, 0.22, 0.68, 0.1) * within(v.contrast, 0.12, 0.4, 0.08) * within(v.color, 0.2, 1, 0.15) * within(v.grain, 0.008, 0.11, 0.06) * within(v.motion, 0.02, 1, 0.015) * within(v.flicker, 0, 0.05, 0.03)
+  within(v.light, 0.26, 0.68, 0.1) * within(v.contrast, 0.12, 0.4, 0.08) * within(v.color, 0.2, 1, 0.15) * within(v.grain, 0.016, 0.11, 0.008) * within(v.motion, 0.02, 1, 0.015) * within(v.flicker, 0, 0.05, 0.03)

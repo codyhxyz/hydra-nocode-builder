@@ -17,18 +17,21 @@ const SIGNED = range(-1, 1, 0.01)
 const COUNT = range(1, 20, 1)
 const TURN = range(-3.14, 3.14, 0.01)
 
-/** The span a number is dragged over, not a limit: any number can be typed. */
+/**
+ * The span a number is dragged over, not a limit: any number can be typed. The low ends stay clear
+ * of values that leave nothing to see, such as an osc frequency or a scale of 0.
+ */
 const RANGES: Record<string, Range> = {
-  'noise.scale': range(0, 40, 0.1),
+  'noise.scale': range(0.2, 40, 0.1),
   'noise.offset': range(0, 2, 0.01),
-  'voronoi.scale': range(0, 40, 0.1),
+  'voronoi.scale': range(0.5, 40, 0.1),
   'voronoi.speed': range(0, 3, 0.01),
   'voronoi.blending': range(0, 3, 0.01),
-  'osc.frequency': range(0, 120, 0.5),
+  'osc.frequency': range(1, 120, 0.5),
   'osc.sync': range(-1, 1, 0.01),
   'osc.offset': range(0, 6.28, 0.01),
   'shape.sides': range(2, 20, 1),
-  'shape.radius': range(0, 1.5, 0.01),
+  'shape.radius': range(0.05, 1.5, 0.01),
   'shape.smoothing': SHARE,
   'gradient.speed': range(0, 4, 0.01),
   'solid.r': SHARE,
@@ -37,9 +40,9 @@ const RANGES: Record<string, Range> = {
   'solid.a': SHARE,
   'rotate.angle': TURN,
   'rotate.speed': SIGNED,
-  'scale.amount': range(0, 5, 0.01),
-  'scale.xMult': range(0, 5, 0.01),
-  'scale.yMult': range(0, 5, 0.01),
+  'scale.amount': range(0.05, 5, 0.01),
+  'scale.xMult': range(0.05, 5, 0.01),
+  'scale.yMult': range(0.05, 5, 0.01),
   'scale.offsetX': SHARE,
   'scale.offsetY': SHARE,
   'pixelate.pixelX': range(1, 200, 1),
@@ -211,7 +214,8 @@ const MOUTHS: Record<string, string> = {
   modulateScale: 'osc(6, 0.1)',
   modulatePixelate: 'noise(3, 0.2)',
   modulateRotate: 'osc(4, 0.1)',
-  modulateHue: 'noise(3, 0.2)',
+  // Bends by the difference between colour channels, so a grey picture in here does nothing.
+  modulateHue: 'osc(6, 0.1, 1.4)',
 }
 
 /** Everyday words that find a block. */
@@ -223,7 +227,6 @@ export const WORDS: Record<string, string> = {
   gradient: 'rainbow fade colors',
   solid: 'plain flat single color fill',
   src: 'feedback output camera image video screen',
-  prev: 'last frame feedback',
   rotate: 'spin turn angle',
   scale: 'zoom size bigger smaller',
   pixelate: 'blocks mosaic low resolution',

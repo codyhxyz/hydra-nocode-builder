@@ -29,16 +29,22 @@ export interface BlockDef {
   takesChain: boolean
 }
 
-function derive(): { blocks: Map<string, BlockDef>; unusable: Set<string> } {
+function derive(): { blocks: Map<string, BlockDef>; unusable: Map<string, string> } {
   const blocks = new Map<string, BlockDef>()
-  const unusable = new Set<string>()
+  const unusable = new Map<string, string>()
   for (const fn of hydraFunctions()) {
     const kind = KIND_OF_TYPE[fn.type]
     if (!kind) throw new Error(`hydra-synth function ${fn.name} has the unknown type "${fn.type}"`)
     // A vec4 input cannot be filled from a sketch: formatArguments rejects numbers and arrays for it,
     // and a chain there does not compile. In 1.4.0 that is only `sum`, an internal conversion helper.
     if (fn.inputs.some((input) => input.type === 'vec4')) {
-      unusable.add(fn.name)
+      unusable.set(fn.name, `${fn.name} does not work in Hydra itself`)
+      continue
+    }
+    // Output.render in 1.4.0 binds prevBuffer to the framebuffer being drawn. The graphics card
+    // refuses that, so any sketch with `prev` in it is black, in Hydra as well.
+    if (/\bprevBuffer\b/.test(fn.glsl)) {
+      unusable.set(fn.name, `${fn.name} is black in Hydra itself. src(o0) gives the last frame of o0`)
       continue
     }
     const params: Param[] = []
@@ -57,7 +63,8 @@ function derive(): { blocks: Map<string, BlockDef>; unusable: Set<string> } {
 const derived = derive()
 
 export const CATALOGUE: ReadonlyMap<string, BlockDef> = derived.blocks
-export const UNUSABLE: ReadonlySet<string> = derived.unusable
+/** Functions that cannot work in this version of hydra-synth, with the reason shown to the person. */
+export const UNUSABLE: ReadonlyMap<string, string> = derived.unusable
 
 export function defOf(name: string): BlockDef {
   const def = CATALOGUE.get(name)

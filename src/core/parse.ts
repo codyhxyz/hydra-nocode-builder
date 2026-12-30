@@ -184,7 +184,7 @@ class Reader {
     if (!head) throw new Error('a chain has at least one call')
     const def = CATALOGUE.get(head.name)
     if (!def || def.kind !== 'source') {
-      this.report(whole, UNUSABLE.has(head.name) ? `${head.name} does not work in Hydra itself` : def ? `${head.name} cannot start a chain` : `Hydra has no function ${head.name}`)
+      this.report(whole, UNUSABLE.get(head.name) ?? (def ? `${head.name} cannot start a chain` : `Hydra has no function ${head.name}`))
       return null
     }
     const chain = makeChain(this.block(def, head, true))
@@ -200,7 +200,7 @@ class Reader {
   private transform(link: Link): Block | null {
     const def = CATALOGUE.get(link.name)
     if (def && def.kind !== 'source') return this.block(def, link, true)
-    const message = UNUSABLE.has(link.name) ? `${link.name} does not work in Hydra itself` : def ? `${link.name} can only start a chain` : `Hydra has no function ${link.name}`
+    const message = UNUSABLE.get(link.name) ?? (def ? `${link.name} can only start a chain` : `Hydra has no function ${link.name}`)
     this.report({ start: link.start - 1, end: link.end }, message)
     return null
   }

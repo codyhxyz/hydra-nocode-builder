@@ -28,8 +28,8 @@ describe('starters', () => {
 describe('every Hydra function', () => {
   test('is in the catalogue or known not to work', () => {
     const names = hydraFunctions().map((f) => f.name)
-    expect([...CATALOGUE.keys(), ...UNUSABLE].sort()).toEqual(names.sort())
-    expect([...UNUSABLE]).toEqual(['sum'])
+    expect([...CATALOGUE.keys(), ...UNUSABLE.keys()].sort()).toEqual(names.sort())
+    expect([...UNUSABLE.keys()].sort()).toEqual(['prev', 'sum'])
   })
 
   for (const def of CATALOGUE.values()) {
@@ -51,6 +51,12 @@ describe('every Hydra function', () => {
     expect(issues).toEqual([{ line: 1, message: 'sum does not work in Hydra itself', code: '.sum()', changesPicture: true }])
     expect(program && toCode(program)).toBe('osc(60)\n  .rotate(1)\n  .out(o0)\n')
   })
+})
+
+test('prev is refused with its reason, wherever it stands', () => {
+  const reason = 'prev is black in Hydra itself. src(o0) gives the last frame of o0'
+  expect(parseCode('prev().rotate(1).out()').issues.map((i) => i.message)).toContain(reason)
+  expect(parseCode('osc().modulate(prev(), 0.1).out()').issues.map((i) => i.message)).toContain(reason)
 })
 
 describe('switched-off blocks', () => {

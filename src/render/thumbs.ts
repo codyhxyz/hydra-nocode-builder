@@ -123,7 +123,6 @@ export class Thumbs {
       uniforms: {
         ...pass.uniforms,
         cell: regl.prop<{ cell: number[] }, 'cell'>('cell'),
-        prevBuffer: () => this.copies[this.active.output].texture,
       },
       count: 3,
       depth: { enable: false },
