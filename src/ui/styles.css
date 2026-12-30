@@ -174,7 +174,7 @@ button {
 .block {
   position: relative;
   margin-top: -2px;
-  padding: 9px 10px 12px 14px;
+  padding: 8px 10px 10px 14px;
   color: #000;
   outline: none;
   cursor: grab;
@@ -187,15 +187,19 @@ button {
 }
 .block > .thumb {
   position: absolute;
-  right: 9px;
-  top: 9px;
-  width: 71px;
-  height: 40px;
+  right: 8px;
+  top: 8px;
+  width: 64px;
+  height: 36px;
 }
 .block-body {
   position: relative;
-  min-height: 38px;
-  padding-right: 80px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 34px;
+  padding-right: 71px;
 }
 .block-head {
   display: flex;
@@ -255,9 +259,6 @@ button {
 .block.off > .block-body > .block-head > .block-name {
   color: var(--tone);
 }
-.block.off > .block-body > .block-head > .remove {
-  color: #fff;
-}
 .block.off > .block-body > .slots {
   opacity: 0.6;
 }
@@ -284,18 +285,25 @@ button {
   border-color: var(--tone);
 }
 .remove {
-  margin-left: auto;
+  position: absolute;
+  right: 8px;
+  top: 8px;
   border: 0;
-  background: none;
-  padding: 0 6px;
-  font-size: 18px;
+  background: #000;
+  color: #fff;
+  padding: 0 6px 2px;
+  font-size: 17px;
   line-height: 1;
   opacity: 0;
 }
-.block-head:hover .remove,
-.block.selected > .block-body > .block-head > .remove,
+.block:hover > .remove,
+.block.selected > .remove,
 .remove:focus-visible {
   opacity: 1;
+}
+.remove:hover {
+  background: #fff;
+  color: #000;
 }
 .landing {
   position: absolute;
@@ -311,7 +319,7 @@ button {
 
 .mouth {
   position: relative;
-  margin: 10px -10px 3px -1px;
+  margin: 8px -10px 4px -1px;
 }
 .empty-mouth {
   min-height: 44px;
@@ -375,7 +383,10 @@ button {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-top: 5px;
+  flex: 1 1 100%;
+}
+.slots.single {
+  flex: 1 1 104px;
 }
 .slots:empty {
   display: none;
@@ -384,8 +395,13 @@ button {
   position: relative;
   flex: 1 1 auto;
 }
+/* A mover needs room for its own numbers, so it runs on beneath the thumb. */
 .slot.moving {
   flex-basis: 100%;
+  margin-right: -71px;
+}
+.slot.moving .slot-label {
+  margin-bottom: 3px;
 }
 .slot-label {
   display: block;
@@ -749,6 +765,10 @@ button {
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
+.tile-name.long {
+  font-size: 12.5px;
+  letter-spacing: -0.03em;
+}
 .tile:hover {
   box-shadow: 0 0 0 3px #fff;
 }
@@ -822,7 +842,6 @@ button {
   width: var(--stack-width);
   z-index: 50;
   pointer-events: none;
-  opacity: 0.94;
 }
 body.carrying,
 body.carrying * {

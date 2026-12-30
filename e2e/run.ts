@@ -1,0 +1,295 @@
+// Drives the built app the way a person does and checks the picture, not only the state.
+// The sketch runs at speed 0, so the picture stands still and every changed pixel comes from an edit.
+import assert from 'node:assert/strict'
+import { mkdirSync } from 'node:fs'
+import { shareLink } from '../src/core/links.ts'
+import { withApp, type App } from './app.ts'
+
+const OUT = new URL('./out/', import.meta.url).pathname
+mkdirSync(OUT, { recursive: true })
+
+const SKETCH = `speed = 0
+
+osc(12, 0.1, 1.2)
+  .rotate(0.4)
+  .modulate(noise(3), 0.2)
+  .out(o0)
+`
+const hashOf = (code: string) => new URL(shareLink('http://x/', code)).hash
+
+await withApp(async (app: App) => {
+  const { page, goto, complaints } = app
+  /** The part of the picture that no block, code or palette covers. */
+  const clip = { x: 440, y: 260, width: 520, height: 330 }
+  const settle = () => page.waitForTimeout(250)
+  const picture = async (): Promise<string> => {
+    await page.mouse.move(700, 20)
+    await settle()
+    return (await page.screenshot({ clip })).toString('base64')
+  }
+  /** Share of pixels that differ visibly, 0 to 1. */
+  const difference = (a: string, b: string) =>
+    page.evaluate(async ([one, two]) => {
+      const pixels = async (png: string) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob())
+        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d') as OffscreenCanvasRenderingContext2D
+        context.drawImage(bitmap, 0, 0)
+        return context.getImageData(0, 0, bitmap.width, bitmap.height).data
+      }
+      const [p, q] = [await pixels(one as string), await pixels(two as string)]
+      let changed = 0
+      for (let i = 0; i < p.length; i += 4) if (Math.abs((p[i] ?? 0) - (q[i] ?? 0)) + Math.abs((p[i + 1] ?? 0) - (q[i + 1] ?? 0)) + Math.abs((p[i + 2] ?? 0) - (q[i + 2] ?? 0)) > 24) changed++
+      return changed / (p.length / 4)
+    }, [a, b])
+  const code = async () => (await page.locator('.code pre').innerText()).replace(/\n+/g, '\n').trim()
+  const centre = async (selector: string) => {
+    const box = await page.locator(selector).first().boundingBox()
+    assert(box, `${selector} is not on the page`)
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2, ...{ left: box.x, top: box.y, bottom: box.y + box.height, width: box.width } }
+  }
+  const group = async (name: string) => {
+    await page.locator('.bar', { hasText: name }).click()
+    await page.waitForTimeout(700)
+  }
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }, before?: () => Promise<void>) => {
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x + 8, from.y - 8, { steps: 2 })
+    await page.mouse.move(to.x, to.y, { steps: 8 })
+    await before?.()
+    await page.mouse.up()
+  }
+  let steps = 0
+  const step = async (name: string, run: () => Promise<void>) => {
+    await run()
+    const heard = complaints()
+    assert.deepEqual(heard, [], `console during "${name}"`)
+    console.log(`  ok ${++steps} ${name}`)
+  }
+
+  await step('opens on a sketch that is moving', async () => {
+    await goto()
+    const first = await picture()
+    await page.waitForTimeout(600)
+    const moved = await difference(first, await picture())
+    assert(moved > 0.05, `only ${moved} of the picture moved`)
+  })
+
+  await goto(hashOf(SKETCH))
+  const start = await picture()
+  const startCode = await code()
+  await step('stands still at speed 0', async () => assert.equal(await difference(start, await picture()), 0))
+
+  await step('a block dragged from the palette lands where it is dropped', async () => {
+    await group('geometry')
+    const rotate = await centre('[data-stacks] [aria-label="rotate"]')
+    const shot = page.screenshot.bind(page)
+    await drag(await centre('[data-tile="kaleid"]'), { x: rotate.left + 40, y: rotate.bottom + 16 }, async () => {
+      await settle()
+      assert.match(await code(), /rotate\(0\.4\)\s+\.kaleid\(4\)/, 'the code does not preview the drop')
+      await shot({ path: `${OUT}drag.png` })
+    })
+    assert.equal(await code(), startCode.replace('.rotate(0.4)', '.rotate(0.4)\n  .kaleid(4)'))
+    assert((await difference(start, await picture())) > 0.2)
+  })
+
+  await step('a dragged number changes the picture', async () => {
+    const before = await picture()
+    const sides = await centre('[data-stacks] [aria-label="kaleid"] [data-number]')
+    await page.mouse.move(sides.x, sides.y)
+    await page.mouse.down()
+    await page.mouse.move(sides.x + 60, sides.y, { steps: 6 })
+    await page.mouse.up()
+    assert.match(await code(), /\.kaleid\((9|10)\)/)
+    assert((await difference(before, await picture())) > 0.1)
+  })
+
+  await step('one undo takes back the whole number drag', async () => {
+    await page.keyboard.press('Meta+z')
+    assert.match(await code(), /\.kaleid\(4\)/)
+  })
+
+  await step('a source dropped into a modulate block replaces what it holds', async () => {
+    const before = await picture()
+    await group('source')
+    await drag(await centre('[data-tile="voronoi"]'), await centre('[data-stacks] [aria-label="modulate"] [aria-label="noise"]'))
+    assert.match(await code(), /\.modulate\(voronoi\(5\), 0\.2\)/)
+    assert((await difference(before, await picture())) > 0.1)
+  })
+
+  await step('a chain nests inside a modulate block', async () => {
+    const before = await picture()
+    await group('geometry')
+    const inner = await centre('[data-stacks] [aria-label="modulate"] [aria-label="voronoi"]')
+    await drag(await centre('[data-tile="repeat"]'), { x: inner.left + 40, y: inner.bottom + 14 })
+    assert.match(await code(), /\.modulate\(voronoi\(5\)\.repeat\(3\), 0\.2\)/)
+    assert((await difference(before, await picture())) > 0.1)
+    await page.screenshot({ path: `${OUT}nested.png` })
+  })
+
+  await step('a stack pulled out of a mouth leaves it empty, and the block sits out', async () => {
+    const inner = await centre('[data-stacks] [aria-label="modulate"] [aria-label="voronoi"]')
+    await drag({ x: inner.left + 12, y: inner.top + 14 }, await centre('.strip'))
+    assert.match(await code(), /\/\/ \.modulate\(undefined, 0\.2\)/)
+    await page.screenshot({ path: `${OUT}empty-mouth.png` })
+    await group('source')
+    await drag(await centre('[data-tile="osc"]'), await centre('[data-mouth]'))
+    assert.match(await code(), /\.modulate\(osc\(10, 0\.1, 1\.2\), 0\.2\)/)
+  })
+
+  await step('undo goes all the way back, redo returns', async () => {
+    const latest = await code()
+    for (let i = 0; i < 5; i++) await page.keyboard.press('Meta+z')
+    assert.equal(await code(), startCode)
+    assert.equal(await difference(start, await picture()), 0)
+    for (let i = 0; i < 5; i++) await page.keyboard.press('Meta+Shift+z')
+    assert.equal(await code(), latest)
+    for (let i = 0; i < 5; i++) await page.keyboard.press('Meta+z')
+  })
+
+  await step('a number block drops into a number slot and moves the picture', async () => {
+    await group('number')
+    await drag(await centre('[data-tile="mouse"]'), await centre('[data-stacks] [aria-label="rotate"] [data-slot]'))
+    assert.match(await code(), /\.rotate\(\(\) => mouse\.x \/ width \* 1\.88 - 0\.54\)/)
+    await page.mouse.move(460, 300)
+    await settle()
+    const left = (await page.screenshot({ clip })).toString('base64')
+    await page.mouse.move(1200, 300)
+    await settle()
+    assert((await difference(left, (await page.screenshot({ clip })).toString('base64'))) > 0.1)
+    await page.screenshot({ path: `${OUT}mover.png` })
+    await page.keyboard.press('Meta+z')
+  })
+
+  await step('blocks are reordered and removed by dragging', async () => {
+    const [rotate, modulate] = [await centre('[data-stacks] [aria-label="rotate"]'), await centre('[data-stacks] [aria-label="modulate"]')]
+    await drag({ x: rotate.left + 60, y: rotate.top + 14 }, { x: rotate.left + 60, y: modulate.bottom + 14 })
+    assert.match(await code(), /\.modulate\(noise\(3\), 0\.2\)\s+\.rotate\(0\.4\)/)
+    const moved = await centre('[data-stacks] [aria-label="rotate"]')
+    await drag({ x: moved.left + 60, y: moved.top + 14 }, await centre('.strip'))
+    assert.doesNotMatch(await code(), /rotate/)
+    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('Meta+z')
+    assert.equal(await code(), startCode)
+  })
+
+  await step('the keyboard alone can build', async () => {
+    await page.keyboard.press('/')
+    await page.keyboard.type('mirror')
+    await page.keyboard.press('Enter')
+    assert.match(await code(), /\.kaleid\(4\)/)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowUp')
+    assert.match(await code(), /\.kaleid\(5\)/)
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('7')
+    await page.keyboard.press('Enter')
+    assert.match(await code(), /\.kaleid\(7\)/)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('m')
+    assert.match(await code(), /\/\/ \.kaleid\(7\)/)
+    await page.keyboard.press('Alt+ArrowUp')
+    assert.match(await code(), /\/\/ \.kaleid\(7\)\s+\.modulate/)
+    await page.keyboard.press('Backspace')
+    assert.equal(await code(), startCode)
+  })
+
+  await step('pasted code becomes blocks, and what has no block is named', async () => {
+    const paste = (text: string) => page.evaluate((t) => (navigator.clipboard.writeText(t)), text).then(() => page.keyboard.press('Meta+v'))
+    await page.locator('body').press('Escape')
+    await paste('let x = 3\nvoronoi(x, 0.3).wobble(2).kaleid(5).out()')
+    await page.locator('.issues').waitFor()
+    const issues = await page.locator('.issues').innerText()
+    assert.match(issues, /No block for named values/)
+    assert.match(issues, /Hydra has no function wobble/)
+    assert.equal(await page.locator('[data-stacks] [aria-label="voronoi"]').count(), 0, 'it was used without asking')
+    await page.screenshot({ path: `${OUT}issues.png` })
+    await page.getByRole('button', { name: 'Use the rest' }).click()
+    assert.equal(await page.locator('[data-stacks] [aria-label="voronoi"]').count(), 1)
+    await page.getByRole('button', { name: 'Done' }).click()
+    assert.equal(await code(), 'voronoi(5)\n  .kaleid(5)\n  .out(o0)')
+  })
+
+  await step('a link brings the same sketch back, here and in Hydra', async () => {
+    await page.getByRole('button', { name: 'Copy link' }).click()
+    const link = await page.evaluate(() => navigator.clipboard.readText())
+    await goto(new URL(link).hash)
+    assert.equal(await code(), 'voronoi(5)\n  .kaleid(5)\n  .out(o0)')
+    // Hydra itself is not visited: the address is checked against what its editor decodes.
+    await page.context().route('https://hydra.ojack.xyz/**', (route) => route.fulfill({ body: 'ok' }))
+    const popup = page.waitForEvent('popup')
+    await page.getByRole('button', { name: 'Open in Hydra' }).click()
+    const url = new URL((await popup).url())
+    await (await popup).close()
+    assert.equal(url.origin, 'https://hydra.ojack.xyz')
+    assert.equal(decodeURIComponent(atob(url.searchParams.get('code') ?? '')), 'voronoi(5)\n  .kaleid(5)\n  .out(o0)\n')
+  })
+
+  await step('a second output feeds the first', async () => {
+    await page.getByRole('button', { name: '+ o1' }).click()
+    assert.match(await code(), /noise\(4, 0\.2\)\s+\.out\(o1\)/)
+    await group('source')
+    await drag(await centre('[data-tile="src o1"]'), await centre('[data-stacks] [aria-label="voronoi"]'))
+    assert.match(await code(), /src\(o1\)\s+\.kaleid\(5\)\s+\.out\(o0\)/)
+    await page.locator('.stacks').evaluate((el) => el.scrollTo(0, 9999))
+    await page.getByRole('button', { name: 'On screen' }).last().click()
+    assert.match(await code(), /render\(o1\)/)
+    await page.screenshot({ path: `${OUT}outputs.png` })
+  })
+
+  await step('the sketch is still there after a reload', async () => {
+    const before = await code()
+    await page.waitForTimeout(400)
+    await goto()
+    assert.equal(await code(), before)
+  })
+
+  await step('surprise me makes a lively picture every time', async () => {
+    for (let i = 0; i < 4; i++) {
+      const before = await code()
+      await page.keyboard.press('r')
+      await page.waitForFunction((old) => document.querySelector('.code pre')?.textContent?.replace(/\s/g, '') !== old.replace(/\s/g, ''), before)
+      await settle()
+      const spread = await page.screenshot({ clip }).then((png) => spreadOf(app, png.toString('base64')))
+      assert(spread > 0.04, `a flat picture: ${await code()}`)
+      await page.screenshot({ path: `${OUT}surprise-${i}.png` })
+    }
+  })
+
+  await step('every starter opens and draws', async () => {
+    await page.getByRole('button', { name: 'Sketches' }).click()
+    const count = await page.locator('dialog .cards').last().locator('.card-open').count()
+    await page.screenshot({ path: `${OUT}sketches.png` })
+    for (let i = 0; i < count; i++) {
+      if (i > 0) await page.getByRole('button', { name: 'Sketches' }).click()
+      await page.locator('dialog .cards').last().locator('.card-open').nth(i).click()
+      await page.waitForTimeout(700)
+      const spread = await page.screenshot({ clip }).then((png) => spreadOf(app, png.toString('base64')))
+      assert(spread > 0.03, `starter ${i} is flat`)
+      assert.equal(await page.locator('.message.problem').count(), 0)
+    }
+  })
+  console.log(`${steps} steps passed`)
+})
+
+/** Standard deviation of brightness, 0 to 1. */
+function spreadOf({ page }: App, png: string): Promise<number> {
+  return page.evaluate(async (data) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob())
+    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d') as OffscreenCanvasRenderingContext2D
+    context.drawImage(bitmap, 0, 0)
+    const { data: p } = context.getImageData(0, 0, bitmap.width, bitmap.height)
+    let sum = 0
+    let square = 0
+    for (let i = 0; i < p.length; i += 4) {
+      const y = ((p[i] ?? 0) + (p[i + 1] ?? 0) + (p[i + 2] ?? 0)) / 765
+      sum += y
+      square += y * y
+    }
+    const n = p.length / 4
+    return Math.sqrt(Math.max(0, square / n - (sum / n) ** 2))
+  }, png)
+}

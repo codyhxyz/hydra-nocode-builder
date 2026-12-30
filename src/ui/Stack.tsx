@@ -136,11 +136,8 @@ export function BlockView({ block, chain, index, output, still = false, swapped 
           )}
           <span className="block-name">{block.fn}</span>
           {def.takesTexture && <TexturePick block={block} />}
-          <button type="button" className="remove" aria-label={`Remove ${block.fn}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => removeBlock(block.id)}>
-            ×
-          </button>
         </div>
-        <div className="slots">
+        <div className={`slots${block.args.length === 1 && block.args[0]?.kind === 'number' ? ' single' : ''}`}>
           {block.args.map((_, i) => (
             <Slot key={i} block={block} index={i} still={still} />
           ))}
@@ -148,6 +145,9 @@ export function BlockView({ block, chain, index, output, still = false, swapped 
         {block.texture && isSource(block.texture) && <SourceSetup id={block.texture} />}
       </div>
       <Thumb chain={upToHere} output={output} />
+      <button type="button" className="remove" aria-label={`Remove ${block.fn}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => removeBlock(block.id)}>
+        ×
+      </button>
       {def.takesChain && (
         <div className="mouth" ref={mouth}>
           {block.input ? <Stack chain={block.input} output={output} still={still} /> : <EmptyMouth block={block} />}

@@ -18,7 +18,7 @@ export async function withApp(run: (app: App) => Promise<void>, size = { width: 
   // Metal through ANGLE: the real graphics card, without a window.
   const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--ignore-gpu-blocklist'] })
   try {
-    const context = await browser.newContext({ viewport: size, permissions: ['clipboard-read', 'clipboard-write'] })
+    const context = await browser.newContext({ viewport: size, permissions: ['clipboard-read', 'clipboard-write'], reducedMotion: 'reduce' })
     const page = await context.newPage()
     let heard: string[] = []
     page.on('console', (message) => {

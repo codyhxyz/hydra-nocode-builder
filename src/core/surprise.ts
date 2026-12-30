@@ -47,7 +47,7 @@ export function surpriseProgram(random: Random): Program {
       [1, () => block('scrollX', [0, either(between(0.03, 0.15))])],
       [0.6, () => block('pixelate', [whole(16, 80), whole(10, 50)])],
     ])
-  const simple = (): Chain => makeChain(source(), chance(0.5) ? [move()] : [])
+  const simple = (): Chain => makeChain(source(), chance(0.35) ? [move()] : [])
   const warp = (): Block =>
     pick([
       [4, () => block('modulate', [between(0.05, 0.5)], simple())],
@@ -82,14 +82,14 @@ export function surpriseProgram(random: Random): Program {
   const start = source()
   const grey = ['voronoi', 'noise', 'shape'].includes(start.fn)
   const transforms = [
-    ...(chance(0.6) ? [move()] : []),
+    ...(chance(0.5) ? [move()] : []),
     ...(grey ? [tint()] : []),
     warp(),
-    ...(chance(0.45) ? [mix()] : []),
-    ...(chance(0.4) ? [warp()] : []),
+    ...(chance(0.4) ? [mix()] : []),
+    ...(chance(0.25) ? [warp()] : []),
     color(),
-    ...(chance(0.35) ? [move()] : []),
-    ...(chance(0.3) ? [trail()] : []),
+    ...(chance(0.25) ? [move()] : []),
+    ...(chance(0.25) ? [trail()] : []),
   ]
   const chain = makeChain(start, transforms)
 

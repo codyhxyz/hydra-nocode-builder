@@ -1,5 +1,5 @@
 // Keyboard shortcuts that work anywhere outside a text field.
-import { duplicateBlock, nudgeBlock, removeBlock, saveSketch, toggle, toggleBlock } from './actions.ts'
+import { duplicateBlock, nudgeBlock, removeBlock, saveSketch, toggleBlock, toggleBlocks, toggleCode } from './actions.ts'
 import { readPasted } from './Code.tsx'
 import { getState, redo, setState, undo } from './store.ts'
 import { surprise } from './surprise.ts'
@@ -29,8 +29,8 @@ const PLAIN: Record<string, () => void> = {
   '?': () => setState({ dialog: 'help' }),
   m: withSelected(toggleBlock),
   r: surprise,
-  c: () => toggle('codeShown'),
-  h: () => toggle('uiHidden'),
+  c: toggleCode,
+  h: toggleBlocks,
   f: () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()),
 }
 
@@ -72,6 +72,9 @@ export function listen(): void {
   window.addEventListener('paste', (event) => {
     if (typing(event.target)) return
     const text = event.clipboardData?.getData('text/plain')
-    if (text?.trim()) readPasted(text)
+    if (!text?.trim()) return
+    // The code field opens with the text in it, and would otherwise take the same paste again.
+    event.preventDefault()
+    readPasted(text)
   })
 }

@@ -1,6 +1,6 @@
 // The outline of a block. Its edges say what fits: a source has a round top because nothing goes
 // above it, transforms have a notch above and a tab below, blend and modulate blocks have a mouth.
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 
 export type Form = 'source' | 'transform' | 'holder' | 'base'
 
@@ -32,15 +32,16 @@ function path(form: Form, width: number, height: number, mouth: { top: number; b
 
 export function Outline({ form, mouth }: { form: Form; mouth?: RefObject<HTMLElement | null> }) {
   const svg = useRef<SVGSVGElement>(null)
-  const [d, setD] = useState('')
   useEffect(() => {
     const block = svg.current?.parentElement
     if (!block) return
     const measure = () => {
       const hole = mouth?.current
-      setD(path(form, block.offsetWidth, block.offsetHeight, hole ? { top: hole.offsetTop + 1, bottom: hole.offsetTop + hole.offsetHeight - 1 } : null))
+      const d = path(form, block.offsetWidth, block.offsetHeight, hole ? { top: hole.offsetTop + 1, bottom: hole.offsetTop + hole.offsetHeight - 1 } : null)
+      // Written straight to the paths: observers report before the frame is painted, and going
+      // through React state would draw one frame with the old outline.
+      for (const outline of svg.current?.children ?? []) outline.setAttribute('d', d)
     }
-    // Observers report before the first paint, so the outline is never seen missing.
     const observer = new ResizeObserver(measure)
     observer.observe(block)
     if (mouth?.current) observer.observe(mouth.current)
@@ -48,8 +49,8 @@ export function Outline({ form, mouth }: { form: Form; mouth?: RefObject<HTMLEle
   }, [form, mouth])
   return (
     <svg className="outline" ref={svg} aria-hidden="true">
-      <path className="halo" d={d} />
-      <path className="shape" d={d} />
+      <path className="halo" />
+      <path className="shape" />
     </svg>
   )
 }

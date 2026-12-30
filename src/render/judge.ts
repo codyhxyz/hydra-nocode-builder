@@ -90,4 +90,4 @@ const within = (value: number, low: number, high: number, slack: number): number
 
 /** 0 to 1. A picture that fails on any one count scores near 0. */
 export const score = (v: Verdict): number =>
-  within(v.light, 0.15, 0.7, 0.12) * within(v.contrast, 0.12, 0.4, 0.08) * within(v.color, 0.2, 1, 0.15) * within(v.grain, 0.008, 0.11, 0.06) * within(v.motion, 0.02, 1, 0.015) * within(v.flicker, 0, 0.05, 0.03)
+  within(v.light, 0.22, 0.68, 0.1) * within(v.contrast, 0.12, 0.4, 0.08) * within(v.color, 0.2, 1, 0.15) * within(v.grain, 0.008, 0.11, 0.06) * within(v.motion, 0.02, 1, 0.015) * within(v.flicker, 0, 0.05, 0.03)

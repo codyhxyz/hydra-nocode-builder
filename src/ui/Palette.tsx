@@ -94,16 +94,16 @@ export function Palette() {
     return all.filter((t) => rank(t) < 3).sort((a, b) => rank(a) - rank(b))
   }, [query, used])
 
-  const jump = (group: Group) => {
+  const jump = (group: Group, behavior: ScrollBehavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth') => {
     setQuery('')
     requestAnimationFrame(() => {
       const start = strip.current?.querySelector<HTMLElement>(`[data-group="${group}"]`)
-      if (start && strip.current) strip.current.scrollTo({ left: start.offsetLeft - 12, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+      if (start && strip.current) strip.current.scrollTo({ left: start.offsetLeft - 12, behavior })
     })
   }
   const scrolled = () => {
     const box = strip.current
-    if (!box) return
+    if (!box || query) return
     const starts = [...box.querySelectorAll<HTMLElement>('[data-group]')]
     const atEnd = box.scrollLeft + box.clientWidth >= box.scrollWidth - 2
     const here = atEnd ? starts.at(-1) : starts.filter((el) => el.offsetLeft - 24 <= box.scrollLeft).at(-1)
@@ -145,11 +145,11 @@ export function Palette() {
           onKeyDown={(event) => {
             event.stopPropagation()
             if (event.key === 'Escape') {
-              setQuery('')
+              jump(near, 'auto')
               event.currentTarget.blur()
             } else if (event.key === 'Enter' && query.trim() && tiles[0]) {
               place(tiles[0].payload())
-              setQuery('')
+              jump(tiles[0].group, 'auto')
             }
           }}
         />
@@ -208,7 +208,7 @@ function TileView({ tile }: { tile: Tile }) {
       {chain && <Thumb chain={chain} output={shown} />}
       {'mover' in face && <Scope value={face.mover} />}
       {'word' in face && <Glyph word={face.word} />}
-      <span className="tile-name">{tile.name}</span>
+      <span className={`tile-name${tile.name.length > 13 ? ' long' : ''}`}>{tile.name}</span>
     </button>
   )
 }

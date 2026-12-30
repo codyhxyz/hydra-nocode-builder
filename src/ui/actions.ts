@@ -182,4 +182,9 @@ export function openInHydra(): void {
   window.open(url, '_blank', 'noopener')
 }
 
-export const toggle = (key: 'codeShown' | 'uiHidden'): void => setState({ [key]: !getState()[key] })
+export const toggleCode = (): void => setState({ codeShown: !getState().codeShown })
+export function toggleBlocks(): void {
+  const uiHidden = !getState().uiHidden
+  setState({ uiHidden })
+  if (uiHidden) notify('H shows the blocks')
+}

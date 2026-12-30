@@ -95,13 +95,13 @@ function withoutCarried(program: Program, { payload, from }: Pickup): Program | 
   return payload.kind === 'transforms' ? payload.blocks.reduce((left, block) => remove(left, block.id), program) : remove(program, from)
 }
 
-/** Elements in the stacks that match, leaving out what is inside the block being carried. */
-function candidates(selector: string, from: string | null): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>(`[data-stacks] ${selector}`)].filter((el) => {
-    const inside = from ? el.closest(`[data-block="${from}"]`) : null
-    return !inside
-  })
+/** What is being carried, where it still lies in the stacks. A source carries its whole stack. */
+function origin(from: string | null): HTMLElement | null {
+  const block = from ? document.querySelector<HTMLElement>(`[data-stacks] [data-block="${from}"]`) : null
+  return block?.matches('.source') ? block.closest<HTMLElement>('[data-stack]') : block
 }
+
+const inStacks = (selector: string): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(`[data-stacks] ${selector}`)]
 
 const inside = (rect: DOMRect, x: number, y: number): boolean => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
 const outside = (value: number, low: number, high: number): number => Math.max(low - value, 0, value - high)
@@ -116,11 +116,12 @@ function findTarget({ payload, from }: Pickup, x: number, y: number): Target | n
   if (payload.kind === 'transforms') {
     let best: Target | null = null
     let distance = REACH
-    for (const el of candidates('[data-block]', null)) {
+    const carriedBlock = origin(from)
+    for (const el of inStacks('[data-block]')) {
       const { block, chain } = el.dataset
       if (!block || !chain) continue
       // The carried block itself still marks its own place, so it can be put back.
-      if (from && block !== from && el.closest(`[data-block="${from}"]`)) continue
+      if (el !== carriedBlock && carriedBlock?.contains(el)) continue
       const rect = el.getBoundingClientRect()
       const away = Math.hypot(outside(x, rect.left, rect.right), carried.y - rect.bottom) + Math.abs(carried.x - rect.left) * 0.35
       if (away < distance) [best, distance] = [{ kind: 'gap', chain, after: block }, away]
@@ -132,11 +133,13 @@ function findTarget({ payload, from }: Pickup, x: number, y: number): Target | n
     return accept({ kind: 'gap', chain: shown.id, after: (shown.transforms.at(-1) ?? shown.source).id })
   }
 
-  for (const el of candidates('[data-mouth]', from)) if (el.dataset.mouth && inside(el.getBoundingClientRect(), x, y)) return accept({ kind: 'mouth', block: el.dataset.mouth })
-  const output = candidates('[data-new-stack]', from).find((el) => inside(el.getBoundingClientRect(), x, y))
+  const carriedStack = origin(from)
+  if (carriedStack && inside(carriedStack.getBoundingClientRect(), x, y)) return null
+  for (const el of inStacks('[data-mouth]')) if (el.dataset.mouth && inside(el.getBoundingClientRect(), x, y)) return accept({ kind: 'mouth', block: el.dataset.mouth })
+  const output = inStacks('[data-new-stack]').find((el) => inside(el.getBoundingClientRect(), x, y))
   if (output) return accept({ kind: 'output', output: output.dataset.newStack as OutputId })
   // The innermost stack under the pointer gets the new source.
-  const stack = candidates('[data-stack]', from).filter((el) => inside(el.getBoundingClientRect(), x, y)).at(-1)
+  const stack = inStacks('[data-stack]').filter((el) => inside(el.getBoundingClientRect(), x, y)).at(-1)
   if (stack?.dataset.stack) return accept({ kind: 'source', chain: stack.dataset.stack })
   if (from || overWorkspace) return null
   return accept({ kind: 'source', chain: shownChain(program).id })
@@ -145,7 +148,7 @@ function findTarget({ payload, from }: Pickup, x: number, y: number): Target | n
 function nearestSlot(x: number, y: number): Target | null {
   let best: Target | null = null
   let distance = 40
-  for (const el of candidates('[data-slot]', null)) {
+  for (const el of inStacks('[data-slot]')) {
     const rect = el.getBoundingClientRect()
     const away = Math.hypot(outside(x, rect.left, rect.right), outside(y, rect.top, rect.bottom))
     const [block, index] = el.dataset.slot?.split(':') ?? []

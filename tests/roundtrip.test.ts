@@ -49,7 +49,7 @@ describe('every Hydra function', () => {
   test('sum is refused with its reason', () => {
     const { program, issues } = parseCode('osc().sum().rotate(1).out()')
     expect(issues).toEqual([{ line: 1, message: 'sum does not work in Hydra itself', code: '.sum()', changesPicture: true }])
-    expect(program && toCode(program)).toBe('osc()\n  .rotate(1)\n  .out(o0)\n')
+    expect(program && toCode(program)).toBe('osc(60)\n  .rotate(1)\n  .out(o0)\n')
   })
 })
 
@@ -64,8 +64,8 @@ describe('switched-off blocks', () => {
   )
   // .mult(
   //   noise(3)
-  //     // .thresh()
-  //     .invert(),
+  //     // .thresh(0.5)
+  //     .invert(1),
   //   0.25
   // )
   // .add(undefined, 0.5)
@@ -97,7 +97,7 @@ src(s0)
   .out(o0)
 
 src(s1)
-  .modulate(src(o0))
+  .modulate(src(o0), 0.1)
   .out(o1)
 
 render(o1)

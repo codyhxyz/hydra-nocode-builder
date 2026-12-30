@@ -41,10 +41,11 @@ function follow(): void {
 export const eachFrame = new Set<() => void>()
 export const now = (value: Value): number => evaluate(value, stage.env)
 
-let last = performance.now()
+let last: number | null = null
 let frame = 0
 function loop(at: number): void {
-  const elapsed = Math.min(at - last, 100)
+  // The first frame starts the clock. After a pause, such as a hidden tab, time goes on where it was.
+  const elapsed = last === null ? 0 : Math.min(at - last, 100)
   last = at
   frame++
   const { uiHidden } = getState()

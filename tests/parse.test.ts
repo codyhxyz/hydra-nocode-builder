@@ -72,5 +72,5 @@ describe('what has no block is said', () => {
 })
 
 test('textures passed directly are the same as src()', () => {
-  expect(written('osc().add(o1, 0.5).out()')).toBe('osc()\n  .add(src(o1), 0.5)\n  .out(o0)')
+  expect(written('osc().add(o1, 0.5).out()')).toBe('osc(60)\n  .add(src(o1), 0.5)\n  .out(o0)')
 })

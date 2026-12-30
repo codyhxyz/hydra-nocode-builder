@@ -16,11 +16,11 @@ const seg = (text: string, block: string | null = null): Segment => ({ text, blo
 export const lineText = (line: Line): string => line.map((s) => s.text).join('')
 const indent = (lines: Line[], by: string): Line[] => lines.map((line) => [seg(by), ...line])
 
-/** Numbers after the first argument, with trailing Hydra defaults left out. */
+/** A block's numbers. Trailing Hydra defaults are left out, except the first number: it is the one people drag, and it should not vanish from the code on the way past its default. */
 function numbers(block: Block): string[] {
   const { params } = defOf(block.fn)
   const written = block.args.map(writeValue)
-  while (written.length > 0) {
+  while (written.length > 1) {
     const last = written.length - 1
     const arg = block.args[last]
     if (arg?.kind !== 'number' || arg.value !== params[last]?.default) break

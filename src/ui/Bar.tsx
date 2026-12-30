@@ -1,4 +1,4 @@
-import { copyShareLink, openInHydra, saveSketch, toggle } from './actions.ts'
+import { copyShareLink, openInHydra, saveSketch, toggleBlocks, toggleCode } from './actions.ts'
 import { redo, setState, undo, useStore } from './store.ts'
 import { surprise } from './surprise.ts'
 
@@ -32,10 +32,10 @@ export function Bar() {
         <button type="button" onClick={openInHydra}>
           Open in Hydra
         </button>
-        <button type="button" aria-pressed={codeShown} onClick={() => toggle('codeShown')}>
+        <button type="button" aria-pressed={codeShown} onClick={toggleCode}>
           Code
         </button>
-        <button type="button" onClick={() => toggle('uiHidden')}>
+        <button type="button" onClick={toggleBlocks}>
           Hide
         </button>
         <button type="button" aria-label="Keys and credits" onClick={() => setState({ dialog: 'help' })}>
