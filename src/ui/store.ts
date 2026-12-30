@@ -4,10 +4,11 @@ import { toCode } from '../core/codegen.ts'
 import { keepIds, type Payload, type Target } from '../core/edit.ts'
 import { codeInLink } from '../core/links.ts'
 import { parseCode, type Issue } from '../core/parse.ts'
+import type { Binding, ControlId } from '../core/midi.ts'
 import type { Program } from '../core/program.ts'
 import { STARTERS } from '../core/starters.ts'
 import type { MediaId, MediaState } from '../render/media.ts'
-import { readCurrent, readSaved, writeCurrent, writeSaved, type Saved } from './storage.ts'
+import { readCurrent, readDesk, readSaved, writeCurrent, writeSaved, type Saved } from './storage.ts'
 
 export interface Drag {
   payload: Payload
@@ -22,6 +23,11 @@ export interface Editing {
   issues: Issue[]
   /** Whether what was read is already in the blocks. It waits when that would change the picture. */
   applied: boolean
+}
+
+export interface Midi {
+  status: 'off' | 'asking' | 'on'
+  devices: string[]
 }
 
 export interface State {
@@ -40,6 +46,15 @@ export interface State {
   codeShown: boolean
   editing: Editing | null
   uiHidden: boolean
+  /** The picture with only the chosen sliders and pads on it. */
+  performing: boolean
+  /** Every number, light and output shows where it can be put on a slider or pad. */
+  choosing: boolean
+  midi: Midi
+  /** Which knob, fader or button of a controller is which slider or pad. Belongs to this browser, not to the sketch. */
+  desk: Binding[]
+  /** Knobs that are moved now are remembered. `picked` is the control that takes the next one, if a person chose it. */
+  learning: { picked: ControlId | null } | null
   media: Record<MediaId, MediaState>
   /** Why the picture could not follow the blocks. */
   problem: string | null
@@ -76,6 +91,11 @@ let state: State = {
   dialog: null,
   codeShown: window.innerWidth >= 900,
   uiHidden: false,
+  performing: false,
+  choosing: false,
+  midi: { status: 'off', devices: [] },
+  desk: readDesk(),
+  learning: null,
   media: { s0: OFF, s1: OFF, s2: OFF, s3: OFF, sound: OFF },
   problem: null,
   saved: readSaved(),

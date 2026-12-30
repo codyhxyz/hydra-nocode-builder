@@ -83,6 +83,7 @@ const KEYS: [string, string][] = [
   ['⌘V', 'Paste a Hydra sketch or link'],
   ['R', 'Surprise me'],
   ['C', 'Code'],
+  ['P', 'Perform'],
   ['H', 'Hide everything but the picture'],
   ['F', 'Full screen'],
 ]
@@ -94,12 +95,23 @@ const POINTER: [string, string][] = [
   ['Drag a block onto the bars', 'Removes it'],
 ]
 
+const PERFORMING: [string, string][] = [
+  ['1 to 8', 'Pads. Tap to switch, hold for a moment'],
+  ['T', 'Tap the tempo'],
+  ['⌘Z', 'Take back the performance'],
+  ['P', 'Back to the blocks'],
+]
+
 function Help() {
   return (
     <Dialog title="Keys and credits">
       <div className="help">
         <Table rows={KEYS} />
-        <Table rows={POINTER} />
+        <div>
+          <Table rows={POINTER} />
+          <h3>Performing</h3>
+          <Table rows={PERFORMING} />
+        </div>
       </div>
       <p className="credits">
         The picture is made by <a href="https://hydra.ojack.xyz" target="_blank" rel="noreferrer">Hydra</a>, the video synth by Olivia Jack and contributors. The sketches from Hydra are by the artists named on them. This app and hydra-synth are free software under the{' '}

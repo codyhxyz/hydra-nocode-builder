@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerE
 import { CATALOGUE, type Kind } from '../core/catalogue.ts'
 import { copyBlock, type Payload } from '../core/edit.ts'
 import { parseFormula } from '../core/formula.ts'
-import { freshBlock, WORDS } from '../core/looks.ts'
+import { CLOCK_RANGE, freshBlock, WORDS } from '../core/looks.ts'
 import { makeBlock, makeChain, OUTPUTS, type Block, type Chain, type MoverKind, type OutputId, type SourceInit, type Value } from '../core/program.ts'
 import { TEST_CARD } from '../core/testcard.ts'
 import { place, show, workingOutput } from './actions.ts'
@@ -13,6 +13,7 @@ import { eachFrame, now } from './engine.ts'
 import { NumberField } from './NumberField.tsx'
 import { MOVERS } from './Slot.tsx'
 import { afterEdit, change, getState, useStore } from './store.ts'
+import { SliderTag } from './Tag.tsx'
 import { Thumb } from './Thumb.tsx'
 
 type Group = 'output' | Kind | 'number'
@@ -273,7 +274,6 @@ function Glyph({ word }: { word: string }) {
 }
 
 const COPIES = Object.fromEntries(OUTPUTS.map((out) => [out, makeChain(makeBlock('src', { texture: out }))])) as Record<OutputId, Chain>
-const TEMPO = { speed: { min: 0, max: 4, step: 0.01 }, bpm: { min: 10, max: 200, step: 1 } }
 
 /** The four outputs as on a vision mixer, and the sketch's clock. */
 function Monitors() {
@@ -297,8 +297,14 @@ function Monitors() {
         <span className="tile-name">all</span>
       </button>
       <div className="clock">
-        <NumberField label="speed" value={speed} range={TEMPO.speed} onChange={(v) => set('speed', v)} />
-        <NumberField label="bpm" value={bpm} range={TEMPO.bpm} onChange={(v) => set('bpm', v)} />
+        <div className="slot">
+          <NumberField label="speed" value={speed} range={CLOCK_RANGE.speed} onChange={(v) => set('speed', v)} />
+          <SliderTag block="speed" index={0} />
+        </div>
+        <div className="slot">
+          <NumberField label="bpm" value={bpm} range={CLOCK_RANGE.bpm} onChange={(v) => set('bpm', v)} />
+          <SliderTag block="bpm" index={0} />
+        </div>
       </div>
     </>
   )

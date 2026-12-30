@@ -6,13 +6,13 @@ export const clamp = (value: number, low = 0, high = 1): number => Math.min(high
 
 export const positionIn = ({ low, high }: { low: number; high: number }, value: number): number => (low === high ? 0 : (value - low) / (high - low))
 
-/** The number at a position. Counts such as a kaleidoscope's sides stay whole. */
+/** The number at a position, with digits enough for a thousand places along the way. Counts such as a kaleidoscope's sides stay whole. */
 export function valueAt({ low, high }: { low: number; high: number }, position: number, step: number): number {
-  if (position <= 0) return tidy(low + (high - low) * position)
-  if (position === 1) return tidy(high)
+  if (position === 0 || position === 1) return position === 0 ? low : high
   const value = low + (high - low) * position
   if (step >= 1) return tidy(Math.round(value))
-  return tidy(Number(value.toFixed(Math.ceil(-Math.log10(step) - 1e-9) + 2)))
+  const digits = low === high ? 6 : Math.ceil(3 - Math.log10(Math.abs(high - low)) - 1e-9)
+  return tidy(Number(value.toFixed(clamp(digits, 0, 6))))
 }
 
 /**

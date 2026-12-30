@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "e2e": "vite build && node --experimental-strip-types e2e/run.ts",
+    "e2e": "vite build && node --experimental-strip-types e2e/run.ts && node --experimental-strip-types e2e/perform.ts",
     "check": "npm run lint && npm run test && npm run build",
     "starters": "vite build && node --experimental-strip-types scripts/starter-pictures.ts"
   },

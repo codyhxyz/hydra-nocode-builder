@@ -16,18 +16,18 @@ const rest = (p: Program, fn: string, index = 0, nth = 0): number => {
   return restingValue(value)
 }
 /** Everything that can hold a choice: nested, moving, switched off, on another output, and the clock. */
-const SKETCH = `speed = 0.5 /* slider 8 0 to 2 */
-bpm = 90 /* slider 7 "pace" 60 to 180 */
+const SKETCH = `speed = 0.5 /* slider 8: 0 to 2 */
+bpm = 90 /* slider 7 "pace": 60 to 180 */
 
-osc(6 /* slider 1 "melt" 2 to 20 */, 0.1, 1.1 /* slider 2 0 to 3 */)
-  .modulate(noise(2 /* slider 1 "melt" 1 to 4 */).scale(1.5) /* pad 2 */, 0.35 /* slider 1 "melt" 0.1 to 0.6 */) /* pad 1 "wobble" */
-  .rotate(() => Math.sin(time * 0.5) * 0.2 /* slider 3 -1 to 1 */)
-  // .kaleid(4 /* slider 4 2 to 12 */) /* pad 1 "wobble" */
+osc(6 /* slider 1 "melt": 2 to 20 */, 0.1, 1.1 /* slider 2: 0 to 3 */)
+  .modulate(noise(2 /* slider 1 "melt": 1 to 4 */).scale(1.5) /* pad 2 */, 0.35 /* slider 1 "melt": 0.1 to 0.6 */) /* pad 1 "wobble" */
+  .rotate(() => Math.sin(time * 0.5) * 0.2 /* slider 3: -1 to 1 */)
+  // .kaleid(4 /* slider 4: 2 to 12 */) /* pad 1 "wobble" */
   .out(o0) /* pad 3 */
 
 gradient(0)
   .modulate(
-    osc([5, 12] /* slider 5 2 to 30 */, 0.2)
+    osc([5, 12] /* slider 5: 2 to 30 */, 0.2)
       .rotate(0.4)
       .kaleid(6)
       .pixelate(20, 12),
@@ -64,23 +64,23 @@ describe('choices in the code', () => {
     p = putOnSlider(p, { block: id(p, 'osc', 1), index: 0, low: 1, high: 10 }, 1)
     p = nameControl(p, 'sliders', 1, 'a name of some length')
     expect(generate(p).length).toBe(before)
-    expect(generate(p).map(lineText).join('\n')).toContain('/* slider 1 "a name of some length" 1 to 10 */')
+    expect(generate(p).map(lineText).join('\n')).toContain('/* slider 1 "a name of some length": 1 to 10 */')
   })
   test('travel in a link', () => {
     expect(codeInLink(shareLink('https://example.org/', SKETCH))).toBe(SKETCH)
   })
   test('write a number that is at its default, so its comment has a place', () => {
     const p = read('osc().out(o0)')
-    expect(toCode(putOnSlider(p, { block: id(p, 'osc'), index: 1, low: 0, high: 1 }, 1))).toBe('osc(60, 0.1 /* slider 1 0 to 1 */)\n  .out(o0)\n')
-    expect(toCode(putOnSlider(p, { block: 'bpm', index: 0, low: 60, high: 180 }, 1))).toBe('bpm = 30 /* slider 1 60 to 180 */\n\nosc(60)\n  .out(o0)\n')
+    expect(toCode(putOnSlider(p, { block: id(p, 'osc'), index: 1, low: 0, high: 1 }, 1))).toBe('osc(60, 0.1 /* slider 1: 0 to 1 */)\n  .out(o0)\n')
+    expect(toCode(putOnSlider(p, { block: 'bpm', index: 0, low: 60, high: 180 }, 1))).toBe('bpm = 30 /* slider 1: 60 to 180 */\n\nosc(60)\n  .out(o0)\n')
   })
   test('that are damaged or misplaced are named, not dropped in silence', () => {
     const said = (code: string) => parseCode(code).issues.map((i) => [i.message, i.changesPicture])
-    expect(said('osc(6 /* slider 1 2 */).out(o0)')).toEqual([['Comment left out', false]])
+    expect(said('osc(6 /* slider 1: 2 */).out(o0)')).toEqual([['Comment left out', false]])
     expect(said('osc(6 /* pad 1 */).out(o0)')).toEqual([['Comment left out', false]])
     expect(said('osc(6) /* pad 1 */.out(o0)')).toEqual([['Comment left out', false]])
-    expect(said('osc(6).rotate(1) /* slider 1 0 to 1 */.out(o0)')).toEqual([['Comment left out', false]])
-    expect(said('osc(6 /* slider 9 0 to 1 */).out(o0)')).toEqual([['There are 8 sliders', false]])
+    expect(said('osc(6).rotate(1) /* slider 1: 0 to 1 */.out(o0)')).toEqual([['Comment left out', false]])
+    expect(said('osc(6 /* slider 9: 0 to 1 */).out(o0)')).toEqual([['There are 8 sliders', false]])
   })
   test('cannot break out of their comment through a name', () => {
     let p = read('osc(6).out(o0)')

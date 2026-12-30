@@ -907,10 +907,17 @@ body.carrying * {
 .line span {
   color: var(--tone, #fff);
 }
+.line span .mark {
+  color: var(--dim);
+}
 .line span.lit,
 .line span.chosen {
   background: var(--tone);
   color: #000;
+}
+.line span.lit .mark,
+.line span.chosen .mark {
+  color: inherit;
 }
 .code textarea {
   width: 420px;
@@ -1080,6 +1087,455 @@ dialog a {
 .credits {
   max-width: 64ch;
   margin: 22px 0 0;
+}
+
+/* Marks: which slider or pad something is on */
+
+.tag-place {
+  position: relative;
+  flex: none;
+}
+.slot > .tag-place {
+  position: absolute;
+  top: -8px;
+  right: -7px;
+  z-index: 3;
+}
+.slot:has(> .tag-place > .tag.on) > .number {
+  padding-right: 15px;
+}
+.slot.moving > .tag-place {
+  top: 8px;
+  right: -4px;
+}
+.tag {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 2px solid #000;
+  background: #fff;
+  color: #000;
+  font-size: 12px;
+  font-weight: 800;
+  font-variation-settings: 'MONO' 1;
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+}
+.tag.slider {
+  border-radius: 9px;
+}
+.tag.pad {
+  border-radius: 4px;
+}
+.tag::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+.tag svg {
+  width: 10px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+}
+.tag.on {
+  background: #000;
+  color: #fff;
+}
+.tag.stuck {
+  border-style: dashed;
+  border-color: #fff;
+}
+.tag.on,
+.tag[aria-expanded='true'],
+.tag:focus-visible,
+.choosing .tag,
+.slot:hover > .tag-place > .tag,
+.block:hover > .block-body > .block-head .tag,
+.block.base:hover > .tag-place > .tag,
+.block.selected > .block-body .tag {
+  opacity: 1;
+  pointer-events: auto;
+}
+.tag:hover {
+  background: #000;
+  color: #fff;
+}
+.tag.on:hover {
+  background: #fff;
+  color: #000;
+}
+body.carrying .tag:not(.on) {
+  opacity: 0;
+}
+.off > .block-body > .block-head .tag.on {
+  border-color: var(--tone);
+}
+.tag-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 10px;
+  border: 0;
+  background: #000;
+  color: #fff;
+  font-size: 14px;
+  cursor: default;
+}
+.tag-menu:popover-open {
+  display: grid;
+  gap: 10px;
+}
+.tag-slots {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+}
+.tag-slots button {
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: #333330;
+  font-weight: 700;
+  font-variation-settings: 'MONO' 1;
+}
+.tag-slots button.used {
+  box-shadow: inset 0 -3px var(--dim);
+}
+.tag-slots button:hover {
+  background: #5c5c58;
+}
+.tag-slots button[aria-pressed='true'] {
+  background: #fff;
+  color: #000;
+  box-shadow: none;
+}
+.tag-name {
+  width: 100%;
+  border: 0;
+  border-bottom: 2px solid #fff;
+  background: #000;
+  padding: 2px 0;
+  font-size: 17px;
+  font-weight: 700;
+  font-variation-settings: 'CASL' 1;
+  outline: none;
+}
+.tag-name::placeholder {
+  color: var(--dim);
+  font-weight: 500;
+}
+.tag-ends {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.tag-ends .number:focus {
+  outline: 3px solid var(--tone, #fff);
+}
+.tag-note {
+  margin: 0;
+}
+.take-off {
+  justify-self: start;
+  border: 0;
+  padding: 2px 8px;
+  margin-left: -8px;
+  background: #000;
+  font-weight: 600;
+}
+.take-off:hover {
+  background: #fff;
+  color: #000;
+}
+
+/* Performing: a column of the picture for every slider, and a row of pads beneath */
+
+.perform {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+.perform-bar {
+  position: absolute;
+  z-index: 4;
+  top: 8px;
+  right: 12px;
+  display: flex;
+  align-items: start;
+  gap: 8px;
+}
+.perform-bar .message {
+  margin: 0;
+  padding: 5px 10px;
+  max-width: 60vw;
+}
+.messages.above {
+  top: 44px;
+  bottom: auto;
+  pointer-events: none;
+}
+.faders {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.column {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  container-type: size;
+}
+.fader {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: ns-resize;
+  outline-offset: -6px;
+  --at: 0;
+}
+.track {
+  position: absolute;
+  left: 50%;
+  top: 56px;
+  bottom: 48px;
+  width: 8px;
+  margin-left: -4px;
+  background: rgb(0 0 0 / 55%);
+  border-radius: 4px;
+}
+.track::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--at) * 100%);
+  background: var(--tone);
+  border-radius: 4px;
+}
+.level {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--at) * 100%);
+  width: min(86cqw, 220px);
+  height: 18px;
+  transform: translate(-50%, 50%);
+  border: 3px solid #000;
+  border-radius: 9px;
+  background: var(--tone);
+}
+.fader:hover .level,
+.fader:active .level {
+  outline: 3px solid #fff;
+}
+.fader-name {
+  position: absolute;
+  top: 17px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 96cqw;
+  padding: 1px 9px 2px;
+  background: #000;
+  text-align: center;
+  font-size: clamp(12px, 15cqw, 24px);
+  line-height: 1.15;
+  font-weight: 800;
+  font-variation-settings: 'CASL' 1;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.fader-name small {
+  margin-left: 0.5em;
+  font-size: 0.7em;
+  font-weight: 500;
+  color: var(--dim);
+}
+/* A slider whose blocks are all off loses its colour, as they do. */
+.fader.idle .level {
+  background: #000;
+  border: 3px dashed var(--tone);
+}
+.fader.idle .track::before {
+  background: transparent;
+}
+.fader.idle .fader-name {
+  color: var(--tone);
+}
+
+.pads {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 6px;
+  padding: 0 12px 12px;
+}
+.pads:empty {
+  display: none;
+}
+.pad-place {
+  position: relative;
+  height: clamp(76px, 16vh, 150px);
+}
+.pad-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 8px 12px;
+  border: 3px dashed var(--tone);
+  border-radius: 6px;
+  background: #000;
+  color: var(--tone);
+  text-align: left;
+  touch-action: none;
+}
+.pad-face[aria-pressed='true'],
+.pad-face[data-control='tap']:active {
+  border: 3px solid #000;
+  background: var(--tone);
+  color: #000;
+}
+.pad-face[data-control='tap'] {
+  border-style: solid;
+}
+.pad-key {
+  font-size: 13px;
+  font-weight: 700;
+  font-variation-settings: 'MONO' 1;
+}
+.pad-name {
+  font-size: clamp(14px, 1.9vw, 24px);
+  line-height: 1.1;
+  font-weight: 800;
+  font-variation-settings: 'CASL' 1;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.nothing-chosen {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: max-content;
+  height: max-content;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+}
+.nothing-chosen p {
+  margin: 0;
+  padding: 8px 18px;
+  background: #000;
+  font-size: 22px;
+  font-weight: 800;
+  font-variation-settings: 'CASL' 1;
+}
+.nothing-chosen button {
+  border: 0;
+  padding: 8px 18px;
+  background: var(--source);
+  color: #000;
+  font-size: 18px;
+  font-weight: 700;
+}
+.nothing-chosen button:hover {
+  background: #fff;
+}
+
+.learn {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+.column .learn {
+  inset: 48px 3px 40px;
+}
+.column .learn > button:first-child {
+  justify-content: flex-start;
+  padding-top: 14px;
+}
+/* While a controller is set up the levels still show, so a knob that was just learned can be seen working. */
+.learning .fader {
+  z-index: 3;
+  pointer-events: none;
+}
+.learning .fader-name,
+.learning .pad-key,
+.learning .pad-name {
+  display: none;
+}
+.learning .track {
+  top: 190px;
+}
+.learn > button:first-child {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px;
+  border: 2px solid rgb(255 255 255 / 40%);
+  background: rgb(0 0 0 / 72%);
+  color: #fff;
+}
+.learn-slot {
+  font-size: 26px;
+  font-weight: 800;
+  font-variation-settings: 'CASL' 1;
+}
+.learn-name {
+  font-weight: 800;
+  font-variation-settings: 'CASL' 1;
+  overflow-wrap: anywhere;
+}
+.learn-name:empty {
+  display: none;
+}
+.learn-knob {
+  min-height: 1.3em;
+  font-weight: 600;
+  font-variation-settings: 'MONO' 1;
+}
+.learn > button:first-child:hover {
+  border-color: #fff;
+}
+.learn.waiting > button:first-child {
+  background: #fff;
+  border-color: #fff;
+  color: #000;
+}
+.forget {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 26px;
+  height: 26px;
+  padding: 0 0 3px;
+  border: 0;
+  background: none;
+  font-size: 18px;
+  line-height: 1;
+}
+.waiting .forget {
+  color: #000;
+}
+.forget:hover {
+  background: #fff;
+  color: #000;
 }
 
 /* Small screens: the picture on top, blocks beneath it */

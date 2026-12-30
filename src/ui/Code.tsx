@@ -1,6 +1,7 @@
 // The sketch as Hydra code, on black strips over the picture the way Hydra shows it.
 // Pointing at a line lights up its block. The text can be edited, and the blocks follow.
 import { useMemo } from 'react'
+import { MARK } from '../core/board.ts'
 import { defOf, type Kind } from '../core/catalogue.ts'
 import { generate, toCode, type Line } from '../core/codegen.ts'
 import { codeInLink } from '../core/links.ts'
@@ -11,6 +12,17 @@ import { getState, newGesture, readCode, setState, useStore } from './store.ts'
 const LONG = 60
 /** Pictures inside a sketch are thousands of characters of base64. The view shows where they are, not what they say. */
 const shorten = (text: string): string => text.replace(/"data:[^"]*"/g, (data) => (data.length > LONG ? `${data.slice(0, 22)}…"` : data))
+
+/** The comments that say what is on a slider or pad stand back behind the code. */
+function dimMarks(text: string) {
+  let at = 0
+  const parts = [...text.matchAll(MARK)].flatMap((found) => {
+    const before = text.slice(at, found.index)
+    at = found.index + found[0].length
+    return [before, <span key={at} className="mark">{found[0]}</span>]
+  })
+  return [...parts, text.slice(at)]
+}
 
 export function editCode(text = toCode(getState().program)): void {
   newGesture()
@@ -75,7 +87,7 @@ function CodeLine({ line, kinds, lit, selected }: { line: Line; kinds: Map<strin
             onPointerLeave={() => block && setState({ hovered: null })}
             onClick={() => block && kinds.has(block) && setState({ selected: block })}
           >
-            {shorten(segment.text)}
+            {dimMarks(shorten(segment.text))}
           </span>
         )
       })}

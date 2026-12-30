@@ -11,6 +11,7 @@ import { NumberField } from './NumberField.tsx'
 import { Outline } from './Outline.tsx'
 import { Slot } from './Slot.tsx'
 import { afterEdit, change, getState, newGesture, setState, useStore } from './store.ts'
+import { PadTag } from './Tag.tsx'
 import { Thumb } from './Thumb.tsx'
 
 export function Stacks() {
@@ -18,9 +19,10 @@ export function Stacks() {
   const free = freeOutput(program)
   const carriesChain = useStore((s) => s.drag?.payload.kind === 'chain')
   const aimed = useStore((s) => s.drag?.target?.kind === 'output')
+  const choosing = useStore((s) => s.choosing)
   const several = Object.keys(program.outputs).length > 1
   return (
-    <section className="stacks" data-stacks aria-label="Blocks">
+    <section className={`stacks${choosing ? ' choosing' : ''}`} data-stacks aria-label="Blocks">
       {OUTPUTS.map((out) => {
         const chain = program.outputs[out]
         return (
@@ -68,6 +70,7 @@ function Base({ output, alone }: { output: OutputId; alone: boolean }) {
     <div className={`block base${hovered ? ' hovered' : ''}`} onPointerEnter={() => setState({ hovered: output })} onPointerLeave={() => setState({ hovered: null })}>
       <Outline form="base" />
       <span className="block-name">{output}</span>
+      {!alone && <PadTag show={output} />}
       {(!alone || shown !== output) && (
         <button type="button" className="show-key" aria-pressed={shown === output} onClick={() => show(output)}>
           {shown === output ? 'Showing' : `Show ${output}`}
@@ -150,6 +153,7 @@ export function BlockView({ block, chain, index, output, still = false, swapped 
           )}
           <span className="block-name">{block.fn}</span>
           {def.takesTexture && <TexturePick block={block} />}
+          {index > 0 && !still && <PadTag block={block.id} />}
         </div>
         <div className={`slots${block.args.length === 1 && block.args[0]?.kind === 'number' ? ' single' : ''}`}>
           {block.args.map((_, i) => (

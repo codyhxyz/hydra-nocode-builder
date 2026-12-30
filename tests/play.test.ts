@@ -52,3 +52,6 @@ describe('tapping', () => {
     expect(toNearestBeat(9.9, 60)).toBeCloseTo(0.1, 9)
   })
 })
+test('an end that has more digits than the way needs is still reached exactly', () => {
+  expect([0, 1].map((p) => valueAt({ low: 0.12345, high: 40 }, p, 0.1))).toEqual([0.12345, 40])
+})

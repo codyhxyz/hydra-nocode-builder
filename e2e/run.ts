@@ -3,9 +3,8 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { CATALOGUE } from '../src/core/catalogue.ts'
-import { shareLink } from '../src/core/links.ts'
 import { STARTERS } from '../src/core/starters.ts'
-import { withApp, type App } from './app.ts'
+import { differenceOf, hashOf, steps, withApp, type App } from './app.ts'
 
 const OUT = new URL('./out/', import.meta.url).pathname
 mkdirSync(OUT, { recursive: true })
@@ -17,7 +16,6 @@ osc(12, 0.1, 1.2)
   .modulate(noise(3), 0.2)
   .out(o0)
 `
-const hashOf = (code: string) => new URL(shareLink('http://x/', code)).hash
 
 await withApp(async (app: App) => {
   const { page, goto, complaints } = app
@@ -31,20 +29,7 @@ await withApp(async (app: App) => {
     await settle()
     return (await page.screenshot({ clip: area })).toString('base64')
   }
-  /** Share of pixels that differ visibly, 0 to 1. */
-  const difference = (a: string, b: string) =>
-    page.evaluate(async ([one, two]) => {
-      const pixels = async (png: string) => {
-        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob())
-        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d') as OffscreenCanvasRenderingContext2D
-        context.drawImage(bitmap, 0, 0)
-        return context.getImageData(0, 0, bitmap.width, bitmap.height).data
-      }
-      const [p, q] = [await pixels(one as string), await pixels(two as string)]
-      let changed = 0
-      for (let i = 0; i < p.length; i += 4) if (Math.abs((p[i] ?? 0) - (q[i] ?? 0)) + Math.abs((p[i + 1] ?? 0) - (q[i + 1] ?? 0)) + Math.abs((p[i + 2] ?? 0) - (q[i + 2] ?? 0)) > 24) changed++
-      return changed / (p.length / 4)
-    }, [a, b])
+  const difference = (a: string, b: string) => differenceOf(page, a, b)
   const code = async () => (await page.locator('.code pre').innerText()).replace(/\n+/g, '\n').trim()
   const centre = async (selector: string) => {
     const box = await page.locator(selector).first().boundingBox()
@@ -63,13 +48,7 @@ await withApp(async (app: App) => {
     await before?.()
     await page.mouse.up()
   }
-  let steps = 0
-  const step = async (name: string, run: () => Promise<void>) => {
-    await run()
-    const heard = complaints()
-    assert.deepEqual(heard, [], `console during "${name}"`)
-    console.log(`  ok ${++steps} ${name}`)
-  }
+  const step = steps(complaints)
 
   await step('opens on a sketch that is moving', async () => {
     await goto()

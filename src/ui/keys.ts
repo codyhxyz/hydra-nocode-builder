@@ -1,6 +1,9 @@
 // Keyboard shortcuts that work anywhere outside a text field.
-import { duplicateBlock, nudgeBlock, removeBlock, saveSketch, toggleBlock, toggleBlocks, toggleCode } from './actions.ts'
+import { CONTROLS } from '../core/board.ts'
+import { duplicateBlock, nudgeBlock, removeBlock, saveSketch, toggleBlock, toggleBlocks, toggleCode, togglePerforming } from './actions.ts'
 import { readPasted } from './Code.tsx'
+import { stopLearning } from './midi.ts'
+import { pressPad, releaseAll, releasePad, tap, undoPerformance } from './playing.ts'
 import { getState, redo, setState, undo } from './store.ts'
 import { surprise } from './surprise.ts'
 
@@ -19,6 +22,10 @@ const withSelected = (run: (id: string) => void) => () => {
   if (selected) run(selected)
 }
 
+function fullScreen(): void {
+  void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())
+}
+
 const PLAIN: Record<string, () => void> = {
   ArrowUp: () => step(-1),
   ArrowDown: () => step(1),
@@ -31,7 +38,42 @@ const PLAIN: Record<string, () => void> = {
   r: surprise,
   c: toggleCode,
   h: toggleBlocks,
-  f: () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()),
+  p: togglePerforming,
+  f: fullScreen,
+}
+
+/** What the keys do while performing. The digits are the pads, by their place on the keyboard. */
+const PERFORMING: Record<string, () => void> = {
+  t: tap,
+  h: toggleBlocks,
+  p: togglePerforming,
+  f: fullScreen,
+}
+const padOf = ({ code }: KeyboardEvent): number | null => {
+  const slot = Number(/^(?:Digit|Numpad)(\d)$/.exec(code)?.[1] ?? 0)
+  return slot >= 1 && slot <= CONTROLS ? slot : null
+}
+const KEY = 'key '
+
+function performingKey(event: KeyboardEvent): void {
+  if (event.metaKey || event.ctrlKey) {
+    const run = { z: undoPerformance, s: () => void saveSketch() }[event.key.toLowerCase()]
+    if (!run) return
+    event.preventDefault()
+    return run()
+  }
+  if (event.altKey || event.repeat) return
+  if (event.key === 'Escape') {
+    if (getState().uiHidden) return setState({ uiHidden: false })
+    if (getState().learning) return stopLearning()
+    return togglePerforming()
+  }
+  const slot = padOf(event)
+  if (slot !== null) return pressPad(slot, KEY + event.code)
+  const run = PERFORMING[event.key.toLowerCase()]
+  if (!run) return
+  event.preventDefault()
+  run()
 }
 
 const WITH_COMMAND: Record<string, (event: KeyboardEvent) => void> = {
@@ -44,6 +86,7 @@ const WITH_COMMAND: Record<string, (event: KeyboardEvent) => void> = {
 export function listen(): void {
   window.addEventListener('keydown', (event) => {
     if (typing(event.target) || getState().dialog) return
+    if (getState().performing) return performingKey(event)
     if (event.metaKey || event.ctrlKey) {
       const run = WITH_COMMAND[event.key.toLowerCase()]
       if (!run) return
@@ -69,8 +112,14 @@ export function listen(): void {
     event.preventDefault()
     run()
   })
+  window.addEventListener('keyup', (event) => {
+    const slot = padOf(event)
+    if (slot !== null) releasePad(slot, KEY + event.code)
+  })
+  // A key let go in another window is never heard here.
+  window.addEventListener('blur', () => releaseAll((by) => by.startsWith(KEY)))
   window.addEventListener('paste', (event) => {
-    if (typing(event.target)) return
+    if (typing(event.target) || getState().performing) return
     const text = event.clipboardData?.getData('text/plain')
     if (!text?.trim()) return
     // The code field opens with the text in it, and would otherwise take the same paste again.

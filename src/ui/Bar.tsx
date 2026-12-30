@@ -1,4 +1,4 @@
-import { copyShareLink, openInHydra, saveSketch, toggleBlocks, toggleCode } from './actions.ts'
+import { copyShareLink, openInHydra, saveSketch, toggleBlocks, toggleCode, togglePerforming } from './actions.ts'
 import { redo, setState, undo, useStore } from './store.ts'
 import { surprise } from './surprise.ts'
 
@@ -34,6 +34,9 @@ export function Bar() {
         </button>
         <button type="button" aria-pressed={codeShown} onClick={toggleCode}>
           Code
+        </button>
+        <button type="button" onClick={togglePerforming}>
+          Perform
         </button>
         <button type="button" onClick={toggleBlocks}>
           Hide

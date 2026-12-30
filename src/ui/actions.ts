@@ -8,6 +8,8 @@ import { blocksOf, chainsWithin, makeBlock, makeChain, num, OUTPUTS, tidy, type 
 import { moverAround, restingValue } from '../core/values.ts'
 import { asksFirst } from '../render/media.ts'
 import { media, snapshot } from './engine.ts'
+import { reconnect } from './midi.ts'
+import { perform, settle, stopPerforming } from './playing.ts'
 import { afterEdit, change, getState, newGesture, notify, readCode, save, setState, type State } from './store.ts'
 
 /** The mover a slot gets, set around the number that is there. */
@@ -190,6 +192,7 @@ export function openFromElsewhere(code: string): void {
 }
 
 export async function saveSketch(): Promise<void> {
+  settle()
   const { program, saved } = getState()
   const taken = new Set(saved.map((s) => s.name))
   let n = saved.length + 1
@@ -219,4 +222,10 @@ export function toggleBlocks(): void {
   const uiHidden = !getState().uiHidden
   setState({ uiHidden })
   if (uiHidden) notify('H shows the blocks')
+}
+
+export function togglePerforming(): void {
+  if (getState().performing) return stopPerforming()
+  perform()
+  void reconnect()
 }

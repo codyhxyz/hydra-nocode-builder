@@ -1,6 +1,7 @@
 // What a sketch is played with: sliders that move numbers and pads that switch blocks and outputs.
 // In code each choice is a comment right behind the thing it is about, so the place is the address:
-//   .modulate(noise(3), 0.35 /* slider 1 "melt" 0.1 to 0.6 */) /* pad 1 */
+//   .modulate(noise(3), 0.35 /* slider 1 "melt": 0.1 to 0.6 */) /* pad 1 */
+import { usesBeat } from './formula.ts'
 import { isLive, num, OUTPUTS, tidy, type Block, type Board, type Chain, type Flip, type Move, type OutputId, type Pad, type Program, type Slider, type Value } from './program.ts'
 import { movedTo, restingValue } from './values.ts'
 
@@ -166,6 +167,13 @@ export function livingBlocks(program: Program): Set<string> {
   return living
 }
 
+/** Whether anything in the sketch goes by its beat. Without that, tapping a tempo does nothing. */
+export const hasBeat = (program: Program): boolean =>
+  program.speed > 0 && OUTPUTS.some((out) => {
+    const chain = program.outputs[out]
+    return chain !== undefined && [...blocks(chain)].some((block) => block.args.some((v) => v.kind === 'steps' || (v.kind === 'formula' && usesBeat(v.code))))
+  })
+
 // Pads
 
 /** How things stood before a pad was hit, so that letting go of a held one can put them back. */
@@ -228,7 +236,7 @@ export function* afterHits(program: Program, most: number): Generator<Program> {
 // As comments in the code
 
 const NUMBER = '(-?\\d+(?:\\.\\d+)?)'
-const SLIDER = new RegExp(`^\\s*slider\\s+(\\d+)(?:\\s+"([^"]*)")?\\s+${NUMBER}\\s+to\\s+${NUMBER}\\s*$`)
+const SLIDER = new RegExp(`^\\s*slider\\s+(\\d+)(?:\\s+"([^"]*)")?\\s*:\\s*${NUMBER}\\s+to\\s+${NUMBER}\\s*$`)
 const PAD = /^\s*pad\s+(\d+)(?:\s+"([^"]*)")?\s*$/
 /** Finds the comments in written code, for the code view. */
 export const MARK = /\s?\/\* (?:slider|pad) \d+[^*]* \*\//g
@@ -238,7 +246,7 @@ const label = ({ slot, name }: { slot: number; name: string }): string => (name 
 /** The comment behind each number (`block.index`), block and output that is on a control. */
 export function writeMarks({ board }: Program): ReadonlyMap<string, string> {
   const marks = new Map<string, string>()
-  for (const slider of board.sliders) for (const m of slider.moves) marks.set(`${m.block}.${m.index}`, ` /* slider ${label(slider)} ${tidy(m.low)} to ${tidy(m.high)} */`)
+  for (const slider of board.sliders) for (const m of slider.moves) marks.set(`${m.block}.${m.index}`, ` /* slider ${label(slider)}: ${tidy(m.low)} to ${tidy(m.high)} */`)
   for (const pad of board.pads) for (const flip of pad.flips) marks.set(keyOf(flip), ` /* pad ${label(pad)} */`)
   return marks
 }

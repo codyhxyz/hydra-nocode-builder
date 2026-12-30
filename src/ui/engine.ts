@@ -1,4 +1,5 @@
 // Runs the picture. Lives outside React: the interface describes the program, this draws it.
+import { afterHits } from '../core/board.ts'
 import { OUTPUTS, everyBlock, type OutputId, type Program, type Value } from '../core/program.ts'
 import { blockListens, evaluate } from '../core/values.ts'
 import { Media } from '../render/media.ts'
@@ -21,22 +22,40 @@ function fit(): void {
   stage.resize(Math.round(width * scale), Math.round(height * scale))
 }
 
+const say = (error: unknown): void => setState({ problem: error instanceof Error ? error.message : String(error) })
+
+/** How many ways of switching the pads have their shaders ready. */
+const READY = 64
 let followed: Program | null = null
+let expected: Program | null = null
+
+/** Puts a program on screen without it being the sketch yet, for numbers that change many times a second. */
+export function showNow(program: Program): void {
+  if (program === followed) return
+  followed = program
+  try {
+    stage.show(program)
+    if (getState().problem) setState({ problem: null })
+  } catch (error) {
+    say(error)
+  }
+}
+
 function follow(): void {
-  const { program, preview, problem } = getState()
+  const { program, preview, performing } = getState()
+  if (performing && program !== expected) {
+    expected = program
+    stage.expect(afterHits(program, READY))
+  }
   const next = preview ?? program
   if (next === followed) return
-  followed = next
-  try {
-    stage.show(next)
-    if (problem) setState({ problem: null })
-  } catch (error) {
-    setState({ problem: error instanceof Error ? error.message : String(error) })
-  }
+  showNow(next)
   // A preview may hold a camera that was never dropped, so only the real program starts anything.
   media.follow(program, [...everyBlock(program)].some(blockListens))
 }
 
+/** Things that change the picture, run before each frame is drawn. */
+export const beforeFrame = new Set<() => void>()
 /** Things that redraw with the picture, such as the needles on moving numbers. */
 export const eachFrame = new Set<() => void>()
 export const now = (value: Value, time = stage.env.time): number => evaluate(value, { ...stage.env, time })
@@ -48,16 +67,18 @@ function loop(at: number): void {
   const elapsed = last === null ? 0 : Math.min(at - last, 100)
   last = at
   frame++
-  const { uiHidden } = getState()
+  for (const act of beforeFrame) act()
+  const { uiHidden, performing } = getState()
+  const bare = uiHidden || performing
   const shown = followed?.shown ?? 'o0'
-  const hidden: OutputId[] = uiHidden ? [] : OUTPUTS.filter((out) => out !== shown && followed?.outputs[out])
+  const hidden: OutputId[] = bare ? [] : OUTPUTS.filter((out) => out !== shown && followed?.outputs[out])
   if (frame % 2 === 0)
     for (const out of hidden) {
       stage.copyHidden(out, thumbs.copyOf(out))
       thumbs.copied(out)
     }
   stage.tick(elapsed)
-  if (!uiHidden) {
+  if (!bare) {
     if (shown !== 'all') {
       stage.copyShown(thumbs.copyOf(shown))
       thumbs.copied(shown)
@@ -66,7 +87,14 @@ function loop(at: number): void {
     try {
       thumbs.tick()
     } catch (error) {
-      setState({ problem: error instanceof Error ? error.message : String(error) })
+      say(error)
+    }
+  }
+  if (performing) {
+    try {
+      stage.warm()
+    } catch (error) {
+      say(error)
     }
   }
   // Also while the blocks are hidden: saving takes its picture here.
@@ -77,7 +105,11 @@ function loop(at: number): void {
 export function start(): void {
   fit()
   window.addEventListener('resize', fit)
-  window.addEventListener('pointermove', (event) => stage.point(event.clientX / window.innerWidth, event.clientY / window.innerHeight))
+  window.addEventListener('pointermove', (event) => {
+    // A finger on a slider is not also Hydra's mouse.
+    if (event.buttons && event.target instanceof Element && event.target.closest('[data-control]')) return
+    stage.point(event.clientX / window.innerWidth, event.clientY / window.innerHeight)
+  })
   subscribe(follow)
   follow()
   requestAnimationFrame(loop)

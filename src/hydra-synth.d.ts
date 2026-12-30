@@ -58,6 +58,8 @@ declare module 'hydra-synth' {
     attributes: Record<string, unknown>
     fbos: Framebuffer2D[]
     render(passes: HydraPass[]): void
+    /** Set by `render`, called by `tick`. */
+    draw(props: object): void
     resize(width: number, height: number): void
     tick(props: object): void
     getCurrent(): Framebuffer2D

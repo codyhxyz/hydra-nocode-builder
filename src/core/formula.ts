@@ -211,3 +211,4 @@ export function evaluateFormula(code: FormulaCode, env: FormulaEnv): number {
 
 /** Whether a formula reads the microphone. */
 export const usesSound = (code: FormulaCode): boolean => /\ba\s*\.\s*fft\b/.test(code)
+export const usesBeat = (code: FormulaCode): boolean => /\bbpm\b/.test(code)

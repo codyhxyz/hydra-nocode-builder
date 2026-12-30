@@ -1,9 +1,10 @@
 // What hydra-synth's definitions do not say: how far a number usefully goes, plainer names for
 // settings, and what a fresh block starts with. Keys are checked against the catalogue on load,
 // so a renamed function cannot leave a stale entry behind.
+import { isClock, type Clock, type NumberPlace } from './board.ts'
 import { CATALOGUE, defOf } from './catalogue.ts'
-import { chainFrom, copyChain } from './edit.ts'
-import { makeBlock, num, type Block, type Chain, type TextureId } from './program.ts'
+import { chainFrom, copyChain, find } from './edit.ts'
+import { makeBlock, num, type Block, type Chain, type Pad, type Program, type Slider, type TextureId } from './program.ts'
 
 export interface Range {
   min: number
@@ -302,4 +303,34 @@ export function freshBlock(fn: string, texture?: TextureId): Block {
     input = copyChain(mouth)
   }
   return makeBlock(fn, { args: def.params.map((param, i) => num(numbers[i] ?? param.default)), input, ...(texture ? { texture } : {}) })
+}
+
+/** The sketch's own numbers. */
+export const CLOCK_RANGE: Record<Clock, Range> = { speed: { min: 0, max: 4, step: 0.01 }, bpm: { min: 10, max: 200, step: 1 } }
+
+// What sliders and pads are called when nobody named them
+
+function blockOf(program: Program, id: string): Block {
+  const at = find(program, id)
+  if (!at) throw new Error(`no block ${id}`)
+  return at.block
+}
+
+/** The range and name of a number, wherever it is. */
+export function lookAt(program: Program, { block, index }: NumberPlace): { range: Range; label: string } {
+  if (isClock(block)) return { range: CLOCK_RANGE[block], label: block }
+  const { fn } = blockOf(program, block)
+  const param = defOf(fn).params[index]
+  if (!param) throw new Error(`${fn} has no slot ${index}`)
+  return { range: rangeOf(fn, param.name), label: `${fn} ${labelOf(fn, param.name)}` }
+}
+
+const several = (first: string, count: number): string => (count > 1 ? `${first} +${count - 1}` : first)
+export function sliderName(program: Program, { name, moves }: Slider): string {
+  const [first] = moves
+  return name || (first ? several(lookAt(program, first).label, moves.length) : '')
+}
+export function padName(program: Program, { name, flips }: Pad): string {
+  const [first] = flips
+  return name || (first ? several('show' in first ? first.show : blockOf(program, first.block).fn, flips.length) : '')
 }

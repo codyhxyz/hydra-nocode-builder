@@ -10,6 +10,7 @@ import { press } from './drag.ts'
 import { eachFrame, media, now } from './engine.ts'
 import { NumberField } from './NumberField.tsx'
 import { newGesture, useStore } from './store.ts'
+import { SliderTag } from './Tag.tsx'
 
 export const MOVERS: MoverKind[] = ['steps', 'wave', 'climb', 'mouse', 'sound', 'formula']
 const BANDS = ['bass', 'low', 'high', 'treble']
@@ -32,11 +33,13 @@ export function Slot({ block, index, still = false }: { block: Block; index: num
       <div className={className} data-slot={still ? undefined : `${block.id}:${index}`}>
         <span className="slot-label">{label}</span>
         <MoverView value={value} range={range} label={label} onChange={set} origin={still ? null : { block: block.id, index }} />
+        {!still && <SliderTag block={block.id} index={index} formula={value.kind === 'formula'} />}
       </div>
     )
   return (
     <div className={className} data-slot={still ? undefined : `${block.id}:${index}`}>
       <NumberField label={label} value={value.value} range={range} onChange={(n) => set(num(n))} onOpen={() => setChoosing(true)} onClose={() => setChoosing(false)} />
+      {!still && <SliderTag block={block.id} index={index} />}
       {choosing && (
         <div className="mover-menu" role="menu" aria-label={`Move ${label}`}>
           {MOVERS.map((kind) => (
