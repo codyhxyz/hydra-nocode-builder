@@ -8,7 +8,7 @@ import { blocksOf, chainsWithin, makeBlock, makeChain, num, OUTPUTS, tidy, type 
 import { moverAround, restingValue } from '../core/values.ts'
 import { asksFirst } from '../render/media.ts'
 import { media, snapshot } from './engine.ts'
-import { afterEdit, change, getState, newGesture, notify, save, setState, type State } from './store.ts'
+import { afterEdit, change, getState, newGesture, notify, readCode, save, setState, type State } from './store.ts'
 
 /** The mover a slot gets, set around the number that is there. */
 export function moverForSlot(kind: MoverKind, block: Block, index: number): Value {
@@ -179,6 +179,14 @@ export function setSource(id: SourceId, init: SourceInit): void {
 export function open(code: string): void {
   newGesture()
   change(read(code), { patch: { selected: null, slot: null, editing: null, dialog: null } })
+}
+
+/** Opens a sketch that was not made here. When parts of it have no block, it waits in the code field with those parts named. */
+export function openFromElsewhere(code: string): void {
+  newGesture()
+  setState({ dialog: null, selected: null, slot: null })
+  readCode(code)
+  setState(getState().editing?.applied ? { editing: null } : { codeShown: true })
 }
 
 export async function saveSketch(): Promise<void> {

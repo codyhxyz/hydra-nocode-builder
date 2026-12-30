@@ -59,6 +59,8 @@ Of the 58 example sketches in Hydra's own repository, 51 convert to the same pic
 
 **A shared link cannot run code or start a camera.** Sketches are interpreted, not evaluated, and formulas allow only arithmetic. The camera, screen and microphone wait for a click.
 
+**Hydra's own sketches are visitors.** The Sketches window reads them from Hydra's repository each time the app is opened, and draws their pictures on the spot. Their license is not this project's, so none is stored here. The artist's comment and the license stay on top of the code, also after changes.
+
 **Surprise me looks before it shows.** It draws each try out of sight at 64×36, at three moments, and turns down what is dark, flat, frozen, flickering or too fine at any of them.
 
 ## How it is built
@@ -75,4 +77,4 @@ TypeScript 7 does the type checking. `typescript` is an alias for version 6, bec
 
 hydra-synth is under the GNU Affero General Public License, version 3, so this project is too: [AGPL-3.0-only](LICENSE). Anyone who hosts it must offer visitors its source code.
 
-The starter sketches were written for this project. The typeface is [Recursive](https://www.recursive.design), under the SIL Open Font License.
+The starter sketches were written for this project. The sketches under From Hydra are by the artists named on them, under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), and are not part of this repository. The typeface is [Recursive](https://www.recursive.design), under the SIL Open Font License.

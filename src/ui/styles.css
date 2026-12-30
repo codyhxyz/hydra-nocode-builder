@@ -984,6 +984,25 @@ dialog h3 {
   font-size: 15px;
   font-weight: 600;
 }
+dialog h3 a {
+  margin-left: 8px;
+  font-weight: 400;
+}
+.unloaded {
+  margin: 0;
+}
+.card-open span {
+  display: block;
+}
+.card-open .undrawn {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 4px;
+  padding: 0 12px;
+  background: #222;
+  text-align: center;
+}
 dialog a {
   color: var(--source);
 }

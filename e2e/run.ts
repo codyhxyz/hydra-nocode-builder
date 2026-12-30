@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { CATALOGUE } from '../src/core/catalogue.ts'
 import { shareLink } from '../src/core/links.ts'
+import { STARTERS } from '../src/core/starters.ts'
 import { withApp, type App } from './app.ts'
 
 const OUT = new URL('./out/', import.meta.url).pathname
@@ -312,9 +313,14 @@ await withApp(async (app: App) => {
     await start.click()
     await block('src').locator('.problem', { hasText: 'Not allowed' }).waitFor()
     await start.click()
-    await start.waitFor({ state: 'detached' })
+    // Gone once the camera is on. Until then it says Starting.
+    await block('src').locator('.start').waitFor({ state: 'detached' })
+    // The first frame takes as long as the camera needs, which on a busy computer is a while.
+    for (let i = 0; (await levels(app)).light <= 0.1; i++) {
+      assert(i < 40, 'the camera is black')
+      await settle()
+    }
     const first = await picture()
-    assert((await levels(app)).light > 0.1, 'the camera is black')
     await page.waitForTimeout(500)
     assert((await difference(first, await picture())) > 0.001, 'the camera stands still')
     await page.screenshot({ path: `${OUT}camera.png` })
@@ -408,13 +414,45 @@ await withApp(async (app: App) => {
     }
   })
 
+  await step("Hydra's sketches load with their credit, and say when they cannot", async () => {
+    const entry = (sketch_id: string, code: string) => ({ sketch_id, code: Buffer.from(encodeURIComponent(code)).toString('base64') })
+    const made = [
+      entry('one', '// Stripes\n// by Test Person\n// https://example.com/\n\nosc(20, 0.1, 1).rotate(1).out()\n'),
+      entry('two', '//by Someone Else\n\nlet n = 4\nosc(n).out()\n'),
+      entry('three', '// @handle\n\ns0.initCam()\nsrc(s0).out()\n'),
+    ]
+    let up = false
+    await page.context().route('https://raw.githubusercontent.com/**', (route) => (up ? route.fulfill({ json: made }) : route.fulfill({ status: 503, body: '' })))
+    const cards = page.locator('[data-hydra-sketches] .card')
+    await page.getByRole('button', { name: 'Sketches' }).click()
+    await page.getByText('did not load: GitHub answered 503').waitFor()
+    up = true
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await cards.nth(2).waitFor()
+    await cards.nth(0).locator('img').waitFor()
+    assert.deepEqual(await cards.nth(0).locator('span').allInnerTexts(), ['Stripes', 'by Test Person'])
+    assert.match(await cards.nth(1).innerText(), /Not all of it has blocks/)
+    assert.match(await cards.nth(2).innerText(), /Uses a camera[^]*@handle/)
+    await cards.nth(0).getByRole('button').click()
+    assert.match(await code(), /licensed with CC BY-NC-SA 4\.0[^]*by Test Person[^]*example\.com[^]*osc\(20, 0\.1, 1\)\s+\.rotate\(1\)/)
+    const kept = await page.locator('[data-stacks] [data-block]').count()
+    await page.getByRole('button', { name: 'Sketches' }).click()
+    await cards.nth(1).getByRole('button').click()
+    assert.match(await page.locator('.issues').innerText(), /let n/)
+    assert.equal(await page.locator('[data-stacks] [data-block]').count(), kept)
+    await page.getByRole('button', { name: 'Undo' }).click()
+    // The browser reports the 503 by itself.
+    complaints()
+  })
+
   await step('every starter opens and draws', async () => {
     await page.getByRole('button', { name: 'Sketches' }).click()
-    const count = await page.locator('dialog .cards').last().locator('.card-open').count()
+    const count = await page.locator('[data-starters] .card-open').count()
+    assert.equal(count, STARTERS.length)
     await page.screenshot({ path: `${OUT}sketches.png` })
     for (let i = 0; i < count; i++) {
       if (i > 0) await page.getByRole('button', { name: 'Sketches' }).click()
-      await page.locator('dialog .cards').last().locator('.card-open').nth(i).click()
+      await page.locator('[data-starters] .card-open').nth(i).click()
       await page.waitForTimeout(700)
       const { spread } = await levels(app)
       assert(spread > 0.1, `starter ${i} is flat, ${spread}`)

@@ -2,7 +2,7 @@
 // what is on it, so "surprise me" never shows a black, flat, frozen or flickering picture.
 import type Hydra from 'hydra-synth'
 import type { FormulaEnv } from '../core/formula.ts'
-import { OUTPUTS, type Program, type Value } from '../core/program.ts'
+import { everyBlock, isSource, OUTPUTS, type Program, type Value } from '../core/program.ts'
 import { buildChain, liveSlots, slotsOf } from './build.ts'
 
 const WIDTH = 64
@@ -26,15 +26,18 @@ export interface Verdict {
   flicker: number
 }
 
-/** `time` is when the sketch would come on screen. */
-export function measure(hydra: Hydra, program: Program, time: number): Verdict[] {
+/** Whether a sketch can be drawn out of sight: not one that waits for a camera, a screen or a file. */
+export const drawable = (program: Program): boolean => ![...everyBlock(program)].some((block) => block.texture && isSource(block.texture))
+
+/** Sets a sketch up on hidden outputs of the given size. `run` moves it on by some frames. */
+function outOfSight(hydra: Hydra, program: Program, time: number, width: number, height: number) {
   const { regl, generator } = hydra
-  const env: FormulaEnv = { time, bpm: program.bpm, width: WIDTH, height: HEIGHT, mouse: { x: WIDTH / 2, y: HEIGHT / 2 }, fft: [0.3, 0.3, 0.3, 0.3] }
+  const env: FormulaEnv = { time, bpm: program.bpm, width, height, mouse: { x: width / 2, y: height / 2 }, fft: [0.3, 0.3, 0.3, 0.3] }
   const used = OUTPUTS.flatMap((out, i) => {
     const chain = program.outputs[out]
     const output = hydra.o[i]
     if (!output) throw new Error(`no output ${out}`)
-    output.resize(WIDTH, HEIGHT)
+    output.resize(width, height)
     for (const fbo of output.fbos) regl.clear({ color: [0, 0, 0, 0], framebuffer: fbo })
     if (!chain) return []
     const values: { current: Value[] } = { current: slotsOf(chain) }
@@ -48,18 +51,49 @@ export function measure(hydra: Hydra, program: Program, time: number): Verdict[]
   })
   const shown = hydra.o[Math.max(0, OUTPUTS.indexOf(program.shown as never))]
   if (!shown) throw new Error('nothing is shown')
+  const run = (count: number) => {
+    for (let frame = 0; frame < count; frame++) {
+      env.time += FRAME
+      for (const output of used) output.tick({ time: env.time, bpm: env.bpm, resolution: [width, height] })
+    }
+  }
+  return { env, run, read: () => regl.read({ framebuffer: shown.getCurrent() }) as Uint8Array }
+}
 
+/** `time` is when the sketch would come on screen. */
+export function measure(hydra: Hydra, program: Program, time: number): Verdict[] {
+  const { env, run, read } = outOfSight(hydra, program, time, WIDTH, HEIGHT)
   return MOMENTS.map((moment) => {
     env.time = time + moment
-    const frames: Uint8Array[] = []
-    for (let frame = 0; frame < 40; frame++) {
-      env.time += FRAME
-      for (const output of used) output.tick({ time: env.time, bpm: env.bpm, resolution: [WIDTH, HEIGHT] })
-      // The last sixteen frames are looked at. The ones before let feedback build up.
-      if (frame >= 24) frames.push(regl.read({ framebuffer: shown.getCurrent() }) as Uint8Array)
-    }
-    return verdictOf(frames)
+    // The last sixteen frames are looked at. The ones before let feedback build up.
+    run(24)
+    return verdictOf(
+      Array.from({ length: 16 }, () => {
+        run(1)
+        return read()
+      }),
+    )
   })
+}
+
+const STILL = { width: 320, height: 180 }
+/** A picture of a sketch that is not open, two seconds in, as a data address. */
+export function still(hydra: Hydra, program: Program, time: number): string {
+  const { width, height } = STILL
+  const { run, read } = outOfSight(hydra, program, time, width, height)
+  run(60)
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('this browser has no 2D canvas')
+  const image = context.createImageData(width, height)
+  const data = read()
+  // The graphics card counts rows from the bottom. Hydra shows its picture without transparency.
+  for (let y = 0; y < height; y++) image.data.set(data.subarray((height - 1 - y) * width * 4, (height - y) * width * 4), y * width * 4)
+  for (let i = 3; i < image.data.length; i += 4) image.data[i] = 255
+  context.putImageData(image, 0, 0)
+  return canvas.toDataURL('image/jpeg', 0.85)
 }
 
 /** Works on RGBA frames in time order. */

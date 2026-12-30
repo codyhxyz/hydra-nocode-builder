@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { STARTERS } from '../core/starters.ts'
 import { open, saveSketch } from './actions.ts'
+import { HydraSketches } from './HydraSketches.tsx'
 import { setState, unsave, useStore } from './store.ts'
 
 export function Dialogs() {
@@ -51,7 +52,7 @@ function Sketches() {
         </button>
       </div>
       <h3>Starters</h3>
-      <div className="cards">
+      <div className="cards" data-starters>
         {STARTERS.map((starter) => (
           <div className="card" key={starter.id}>
             <button type="button" className="card-open" onClick={() => open(starter.code)}>
@@ -61,6 +62,7 @@ function Sketches() {
           </div>
         ))}
       </div>
+      <HydraSketches />
     </Dialog>
   )
 }
@@ -100,7 +102,7 @@ function Help() {
         <Table rows={POINTER} />
       </div>
       <p className="credits">
-        The picture is made by <a href="https://hydra.ojack.xyz" target="_blank" rel="noreferrer">Hydra</a>, the video synth by Olivia Jack and contributors. This app and hydra-synth are free software under the{' '}
+        The picture is made by <a href="https://hydra.ojack.xyz" target="_blank" rel="noreferrer">Hydra</a>, the video synth by Olivia Jack and contributors. The sketches from Hydra are by the artists named on them. This app and hydra-synth are free software under the{' '}
         <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noreferrer">GNU AGPL 3.0</a>. This app's code is on{' '}
         <a href="https://github.com/codyhxyz/hydra-nocode-builder" target="_blank" rel="noreferrer">GitHub</a>.
       </p>
