@@ -36,7 +36,7 @@ P shows the picture with only those controls on it, and P leads back.
 - **T** taps the tempo, when something in the sketch goes by its beat.
 - **⌘Z** takes back the whole performance.
 
-**MIDI** starts with the MIDI button, and nothing asks for it before. Turn the knobs in the order they should have and hit the pads: each takes the next free place. To change one, click its place and move something else. The places belong to the browser, so one controller works for every sketch. A second controller gets places of its own. Web MIDI is in Chrome, Edge and Firefox, not in Safari.
+**MIDI** starts with the MIDI button, and nothing asks for it before. Once a controller is set up, P connects it. Turn the knobs in the order they should have and hit the pads: each takes the next free place. To change one, click its place and move something else. The places belong to the browser, so one controller works for every sketch. A second controller gets places of its own. Web MIDI is in Chrome, Edge and Firefox, not in Safari.
 
 The choices are comments in the code, right behind what they are about, so Hydra runs the sketch as before:
 
