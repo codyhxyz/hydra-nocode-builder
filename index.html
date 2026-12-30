@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#000000" />
+    <script>
+      // Browsers keep the camera, the microphone and MIDI from pages without HTTPS.
+      if (location.protocol === 'http:' && location.hostname === 'hydra-blocks.codyh.xyz') location.protocol = 'https:'
+    </script>
     <title>Hydra blocks: a visual editor for Hydra video synth sketches</title>
     <meta name="description" content="Snap blocks together and get a live Hydra sketch, then play it with sliders, pads or a MIDI controller. Free, in the browser, no account." />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
