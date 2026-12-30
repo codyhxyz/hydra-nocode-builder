@@ -232,7 +232,7 @@ function Scope({ value }: { value: Value }) {
     const { width, height } = context.canvas
     const trail: number[] = []
     const draw = () => {
-      const level = now(value)
+      const level = now(value, performance.now() / 1000) // Runs even when the sketch's own clock is stopped.
       trail.push(value.kind === 'climb' ? level - Math.floor(level) : level)
       if (trail.length > width / 2) trail.shift()
       context.clearRect(0, 0, width, height)

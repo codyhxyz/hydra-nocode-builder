@@ -86,7 +86,7 @@ const KEYS: [string, string][] = [
 ]
 const POINTER: [string, string][] = [
   ['Drag a number', 'Up or right raises it. ⇧ faster, ⌥ finer'],
-  ['Two-finger swipe on a number', 'Changes it'],
+  ['Swipe sideways on a number', 'Changes it'],
   ['⇧ drag a block', 'Takes everything beneath along'],
   ['⌥ drag a block', 'Copies it'],
   ['Drag a block onto the bars', 'Removes it'],

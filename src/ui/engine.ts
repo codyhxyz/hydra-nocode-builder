@@ -39,7 +39,7 @@ function follow(): void {
 
 /** Things that redraw with the picture, such as the needles on moving numbers. */
 export const eachFrame = new Set<() => void>()
-export const now = (value: Value): number => evaluate(value, stage.env)
+export const now = (value: Value, time = stage.env.time): number => evaluate(value, { ...stage.env, time })
 
 let last: number | null = null
 let frame = 0
@@ -68,8 +68,9 @@ function loop(at: number): void {
     } catch (error) {
       setState({ problem: error instanceof Error ? error.message : String(error) })
     }
-    for (const draw of eachFrame) draw()
   }
+  // Also while the blocks are hidden: saving takes its picture here.
+  for (const draw of eachFrame) draw()
   requestAnimationFrame(loop)
 }
 

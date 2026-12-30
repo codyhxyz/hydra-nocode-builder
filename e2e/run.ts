@@ -278,13 +278,107 @@ await withApp(async (app: App) => {
     assert.deepEqual(weak, [])
   })
 
-  await step('a refused microphone says so', async () => {
+  /** Headless Chromium cannot refuse a camera, so the refusal is the error the standard gives for one. */
+  const refuseOnce = () =>
+    page.evaluate(() => {
+      const { mediaDevices } = navigator
+      const real = mediaDevices.getUserMedia.bind(mediaDevices)
+      mediaDevices.getUserMedia = () => {
+        mediaDevices.getUserMedia = real
+        return Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
+      }
+    })
+  const block = (name: string) => page.locator(`[data-stacks] [aria-label="${name}"]`).first()
+  const CAMERA = 'speed = 0\ns0.initCam()\nsrc(s0).out(o0)\n'
+
+  await step('a camera waits for a click, says when it is refused, and runs when it is allowed', async () => {
+    await goto(hashOf(CAMERA))
+    const start = block('src').getByRole('button', { name: 'Start camera' })
+    await start.waitFor()
+    assert.equal(await block('src').locator('.problem').count(), 0)
+    assert((await lightOf(app, await picture())) < 0.01)
+    await refuseOnce()
+    await start.click()
+    await block('src').locator('.problem', { hasText: 'Not allowed' }).waitFor()
+    await start.click()
+    await start.waitFor({ state: 'detached' })
+    const first = await picture()
+    assert((await lightOf(app, first)) > 0.1, 'the camera is black')
+    await page.waitForTimeout(500)
+    assert((await difference(first, await picture())) > 0.001, 'the camera stands still')
+    await page.screenshot({ path: `${OUT}camera.png` })
+  })
+
+  await step('a shared screen shows up', async () => {
+    // A drawn stream stands in for the screen: the real one would ask the person in front of it.
+    await page.evaluate(() => {
+      navigator.mediaDevices.getDisplayMedia = () => {
+        const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 180 })
+        const context = canvas.getContext('2d') as CanvasRenderingContext2D
+        context.fillStyle = '#3f8'
+        const stream = canvas.captureStream(30)
+        setInterval(() => context.fillRect(0, 0, 320, 180), 30)
+        return Promise.resolve(stream)
+      }
+    })
+    await group('source')
+    await page.locator('[data-tile="screen"]').click()
+    await page.waitForTimeout(600)
+    assert((await lightOf(app, await picture())) > 0.4)
+  })
+
+  await step('a picture comes from a file, and a bad address says so', async () => {
+    await goto(hashOf('speed = 0\nosc(12).out(o0)\n'))
+    await group('source')
+    await page.locator('[data-tile="image"]').click()
+    const card = await picture()
+    await block('src').locator('input[type="file"]').setInputFiles(new URL('../public/starters/silk.jpg', import.meta.url).pathname)
+    await page.waitForTimeout(500)
+    const silk = await picture()
+    assert((await difference(card, silk)) > 0.3)
+    await page.screenshot({ path: `${OUT}image.png` })
+    await goto(hashOf('speed = 0\ns0.initImage("data:image/png;base64,AAAA")\nsrc(s0).out(o0)\n'))
+    await block('src').locator('.problem', { hasText: 'This picture cannot be loaded' }).waitFor()
+  })
+
+  await step('the microphone says when it is refused, and moves the picture when it is allowed', async () => {
     await goto(hashOf(SKETCH))
     await group('number')
+    await refuseOnce()
     await drag(await centre('[data-tile="sound"]'), await centre('[data-stacks] [aria-label="rotate"] [data-slot]'))
-    await page.locator('.mover .problem').waitFor()
     assert.match(await code(), /a\.fft\[0\]/)
-    await page.screenshot({ path: `${OUT}microphone.png` })
+    await page.locator('.mover .problem', { hasText: 'Not allowed' }).waitFor()
+    const silent = await picture()
+    await page.getByRole('button', { name: 'Start microphone' }).click()
+    await page.getByRole('button', { name: 'Start microphone' }).waitFor({ state: 'detached' })
+    // Chromium's made-up microphone beeps once a second.
+    let most = 0
+    for (let i = 0; i < 12; i++) most = Math.max(most, await difference(silent, await picture()))
+    assert(most > 0.02, `the beeps moved ${most} of the picture`)
+  })
+
+  await step('a sideways swipe turns a number, and scrolling past it does not', async () => {
+    await goto(hashOf(SKETCH))
+    const before = await code()
+    const angle = await centre('[data-stacks] [aria-label="rotate"] [data-number]')
+    await page.mouse.move(angle.x, angle.y)
+    await page.mouse.wheel(0, 60)
+    await settle()
+    assert.equal(await code(), before)
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(12, 0)
+    await settle()
+    assert.notEqual(await code(), before)
+    await page.keyboard.press('ControlOrMeta+z')
+    assert.equal(await code(), before, 'one undo takes back the whole swipe')
+  })
+
+  await step('hidden blocks leave only the picture, and saving still works', async () => {
+    await page.getByRole('button', { name: 'Hide' }).click()
+    assert.equal(await page.locator('[data-stacks]').isVisible(), false)
+    await page.keyboard.press('ControlOrMeta+s')
+    await page.locator('.message', { hasText: 'Saved as' }).waitFor()
+    await page.keyboard.press('h')
+    await page.locator('[data-stacks]').waitFor()
   })
 
   await step('surprise me makes a lively picture every time', async () => {

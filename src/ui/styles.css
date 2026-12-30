@@ -259,9 +259,12 @@ button {
 .block.off > .block-body > .block-head > .block-name {
   color: var(--tone);
 }
-.block.off > .block-body > .slots,
-.block.off > .mouth > .stack {
+.block.off > .block-body > .slots {
   opacity: 0.6;
+}
+/* Darkened, not see-through: the picture behind would change the colours that tell blocks apart. */
+.block.off > .mouth > .stack {
+  filter: brightness(0.55);
 }
 
 .light {
