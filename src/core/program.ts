@@ -47,6 +47,37 @@ export type SourceInit =
   | { kind: 'image'; url: string }
   | { kind: 'video'; url: string }
 
+/**
+ * A number on a slider, and what it is with the slider all the way down and all the way up.
+ * `block` is a block's id with `index` its slot, or the sketch's own `speed` or `bpm`.
+ */
+export interface Move {
+  block: string
+  index: number
+  low: number
+  high: number
+}
+/** Something a pad switches: a block's light, or which output is on screen. */
+export type Flip = { block: string } | { show: OutputId }
+
+/** `slot` is the control's place, 1 to 8. It stays put when others go, so a knob on a desk keeps its meaning. */
+export interface Slider {
+  slot: number
+  /** Empty until the person names it. */
+  name: string
+  moves: Move[]
+}
+export interface Pad {
+  slot: number
+  name: string
+  flips: Flip[]
+}
+/** What a person picked to play this sketch with. */
+export interface Board {
+  sliders: Slider[]
+  pads: Pad[]
+}
+
 export interface Program {
   outputs: Partial<Record<OutputId, Chain>>
   shown: OutputId | 'all'
@@ -55,6 +86,7 @@ export interface Program {
   bpm: number
   /** Comments from the top of a pasted sketch, such as its author and licence. */
   notes: string[]
+  board: Board
 }
 
 export const DEFAULT_SPEED = 1
@@ -105,6 +137,7 @@ export const emptyProgram = (): Program => ({
   speed: DEFAULT_SPEED,
   bpm: DEFAULT_BPM,
   notes: [],
+  board: { sliders: [], pads: [] },
 })
 
 /** A block takes part in the picture when it is switched on and its mouth, if any, is filled. */

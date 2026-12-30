@@ -226,5 +226,25 @@ export function restingValue(value: Value): number {
   }
 }
 
+/** The same movement around another number: `rest` is what its resting value becomes. Null for a formula, which has no number to carry. */
+export function movedTo(value: Value, rest: number): Value | null {
+  const by = rest - restingValue(value)
+  const shifted = <T extends { low: number; high: number }>(v: T): T => ({ ...v, low: tidy(v.low + by), high: tidy(v.high + by) })
+  switch (value.kind) {
+    case 'number':
+      return { kind: 'number', value: tidy(rest) }
+    case 'steps':
+      return { ...value, values: value.values.map((v) => tidy(v + by)) }
+    case 'climb':
+      return { ...value, from: tidy(rest) }
+    case 'wave':
+    case 'mouse':
+    case 'sound':
+      return shifted(value)
+    case 'formula':
+      return null
+  }
+}
+
 export const listensToSound = (value: Value): boolean => value.kind === 'sound' || (value.kind === 'formula' && usesSound(value.code))
 export const blockListens = (block: Block): boolean => block.args.some(listensToSound)

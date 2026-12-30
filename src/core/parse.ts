@@ -1,9 +1,10 @@
 // Hydra code to a program. Covers the chained-call form that sketches are written in. Whatever has
 // no block is reported with its line, never dropped without a word.
 import { parse as acornParse, type Comment, type Expression, type Node, type Program as Script, type SpreadElement, type Statement } from 'acorn'
+import { CONTROLS, putOnPad, putOnSlider, nameControl, readMark, type Mark } from './board.ts'
 import { CATALOGUE, UNUSABLE, type BlockDef } from './catalogue.ts'
 import { constantOf, FormulaError } from './formula.ts'
-import { emptyProgram, isOutput, isSource, makeBlock, makeChain, num, OUTPUTS, tidy, type Block, type Chain, type OutputId, type Program, type SourceId, type TextureId, type Value } from './program.ts'
+import { emptyProgram, isOutput, isSource, makeBlock, makeChain, num, OUTPUTS, tidy, type Block, type Chain, type Flip, type OutputId, type Program, type SourceId, type TextureId, type Value } from './program.ts'
 import { EASINGS, moverFrom } from './values.ts'
 
 export interface Issue {
@@ -66,6 +67,8 @@ function groupComments(comments: Comment[], source: string): Comment[] {
 
 class Reader {
   issues: Issue[] = []
+  /** Sliders and pads, as found behind numbers, blocks and outputs. */
+  private readonly chosen: ({ mark: Extract<Mark, { kind: 'slider' }>; block: string; index: number } | { mark: Extract<Mark, { kind: 'pad' }>; flip: Flip })[] = []
   private readonly used = new Set<Comment>()
   private readonly source: string
   private readonly comments: Comment[]
@@ -81,7 +84,7 @@ class Reader {
   }
 
   read(statements: Script['body']): Program {
-    const program = emptyProgram()
+    let program = emptyProgram()
     const first = statements[0]?.start ?? this.source.length
     for (const comment of this.comments) {
       if (comment.start >= first) break
@@ -91,10 +94,44 @@ class Reader {
     }
     for (const statement of statements) this.statement(program, statement as Statement)
     for (const comment of this.comments) if (!this.used.has(comment)) this.report(comment, 'Comment left out', false)
+    program = this.withBoard(program)
     if (program.shown !== 'all' && !program.outputs[program.shown]) {
       const used = OUTPUTS.find((out) => program.outputs[out])
       if (used && program.shown !== 'o0') this.report({ start: 0, end: 0 }, `render(${program.shown}) shows an output nothing is sent to`)
       if (used) program.shown = used
+    }
+    return program
+  }
+
+  /** The slider or pad comment directly behind `at`, if there is one. */
+  private mark<K extends Mark['kind']>(at: number, kind: K): Extract<Mark, { kind: K }> | null {
+    const comment = this.comments.find((c) => c.type === 'Block' && c.start >= at)
+    if (!comment || this.source.slice(at, comment.start).trim() !== '') return null
+    const mark = readMark(comment.value)
+    if (mark?.kind !== kind) return null
+    this.used.add(comment)
+    if (mark.slot >= 1 && mark.slot <= CONTROLS) return mark as Extract<Mark, { kind: K }>
+    this.report(comment, `There are ${CONTROLS} ${kind}s`, false)
+    return null
+  }
+
+  private sliderAt(at: number, block: string, index: number): void {
+    const mark = this.mark(at, 'slider')
+    if (mark) this.chosen.push({ mark, block, index })
+  }
+
+  private padAt(at: number, flip: Flip): void {
+    const mark = this.mark(at, 'pad')
+    if (mark) this.chosen.push({ mark, flip })
+  }
+
+  private withBoard(program: Program): Program {
+    for (const choice of this.chosen) {
+      const { mark } = choice
+      const [kind, controls] = 'flip' in choice ? (['pads', program.board.pads] as const) : (['sliders', program.board.sliders] as const)
+      const named = controls.some((c) => c.slot === mark.slot && c.name !== '')
+      program = 'flip' in choice ? putOnPad(program, choice.flip, mark.slot) : putOnSlider(program, { block: choice.block, index: choice.index, low: choice.mark.low, high: choice.mark.high }, mark.slot)
+      if (!named) program = nameControl(program, kind, mark.slot, mark.name)
     }
     return program
   }
@@ -127,6 +164,7 @@ class Reader {
     if (!chain) return
     if (program.outputs[output]) this.issues.push({ line: lineAt(this.source, statement.start), message: `${output} is set twice, the last one counts`, code: `.out(${output})`, changesPicture: false })
     program.outputs[output] = chain
+    this.padAt(outLink.end, { show: output })
   }
 
   private assignment(program: Program, node: Extract<Expression, { type: 'AssignmentExpression' }>): void {
@@ -135,6 +173,7 @@ class Reader {
     const value = this.constant(node.right)
     if (value === null) return this.report(node, `${name} has to be a plain number here`)
     program[name] = tidy(value)
+    this.sliderAt(node.right.end, name, 0)
   }
 
   private render(program: Program, node: Node, args: Arg[]): void {
@@ -191,7 +230,9 @@ class Reader {
     for (const link of rest) {
       chain.transforms.push(...this.switchedOff(link.after, link.start))
       const block = this.transform(link)
-      if (block) chain.transforms.push(block)
+      if (!block) continue
+      chain.transforms.push(block)
+      this.padAt(link.end, { block: block.id })
     }
     chain.transforms.push(...this.switchedOff(links.at(-1)?.end ?? until, until))
     return chain
@@ -215,6 +256,8 @@ class Reader {
       const chain = program?.outputs.o0
       if (!chain || issues.length) continue
       for (const block of chain.transforms) blocks.push({ ...block, on: false })
+      for (const { slot, name, moves } of program.board.sliders) for (const { block, index, low, high } of moves) this.chosen.push({ mark: { kind: 'slider', slot, name, low, high }, block, index })
+      for (const { slot, name, flips } of program.board.pads) for (const flip of flips) this.chosen.push({ mark: { kind: 'pad', slot, name }, flip })
       this.used.add(comment)
     }
     return blocks
@@ -241,7 +284,9 @@ class Reader {
       const arg = args[i]
       return arg ? this.value(arg, `${def.name} ${param.name}`, param.default) : num(param.default)
     })
-    return makeBlock(def.name, { args: values, on, input, ...(texture ? { texture } : {}) })
+    const block = makeBlock(def.name, { args: values, on, input, ...(texture ? { texture } : {}) })
+    args.slice(0, def.params.length).forEach((arg, i) => this.sliderAt(arg.end, block.id, i))
+    return block
   }
 
   private nested(node: Arg, until: number): Chain | null {

@@ -1,4 +1,5 @@
 // Edits to a program. Each takes a program and returns a new one, so undo is a list of programs.
+import { tidyBoard } from './board.ts'
 import { defOf } from './catalogue.ts'
 import { parseCode } from './parse.ts'
 import { restingValue } from './values.ts'
@@ -118,7 +119,7 @@ function settle(program: Program): Program {
     outputs = { o0: makeChain(makeBlock('osc', { args: [{ kind: 'number', value: 10 }] })) }
     shown = 'o0'
   } else if (shown !== 'all' && !outputs[shown]) shown = used[0] as OutputId
-  return dropUnusedSources(outputs === program.outputs && shown === program.shown ? program : { ...program, outputs, shown })
+  return tidyBoard(dropUnusedSources(outputs === program.outputs && shown === program.shown ? program : { ...program, outputs, shown }))
 }
 
 /** Cameras and screens switch off once no block reads them. */
@@ -209,12 +210,14 @@ export function nudge(program: Program, id: string, by: -1 | 1): Program {
   const from = place.index - 1
   const to = from + by
   if (to < 0 || to >= place.chain.transforms.length) return program
-  return mapChains(program, (chain) => {
-    if (chain.id !== place.chain.id) return chain
-    const transforms = [...chain.transforms]
-    transforms.splice(to, 0, ...transforms.splice(from, 1))
-    return { ...chain, transforms }
-  })
+  return tidyBoard(
+    mapChains(program, (chain) => {
+      if (chain.id !== place.chain.id) return chain
+      const transforms = [...chain.transforms]
+      transforms.splice(to, 0, ...transforms.splice(from, 1))
+      return { ...chain, transforms }
+    }),
+  )
 }
 
 /** Copies a block directly beneath itself, or a whole stack to a free output. Null when there is no room. */
@@ -233,8 +236,10 @@ export function duplicate(program: Program, id: string): { program: Program; cop
 
 /** Gives the blocks of a re-read program the identities they had, so selection survives typing in the code. */
 export function keepIds(before: Program, after: Program): Program {
+  const known = new Map<string, string>()
   const same = (a: Block, b: Block): Block => {
     if (a.fn !== b.fn) return b
+    known.set(b.id, a.id)
     return { ...b, id: a.id, ...(a.input && b.input ? { input: match(a.input, b.input) } : {}) }
   }
   const match = (a: Chain, b: Chain): Chain => ({
@@ -247,7 +252,12 @@ export function keepIds(before: Program, after: Program): Program {
     const [a, b] = [before.outputs[out], after.outputs[out]]
     if (a && b) outputs[out] = match(a, b)
   }
-  return { ...after, outputs }
+  const named = <T extends { block: string }>(place: T): T => ({ ...place, block: known.get(place.block) ?? place.block })
+  const board = {
+    sliders: after.board.sliders.map((s) => ({ ...s, moves: s.moves.map(named) })),
+    pads: after.board.pads.map((p) => ({ ...p, flips: p.flips.map((f) => ('block' in f ? named(f) : f)) })),
+  }
+  return { ...after, outputs, board }
 }
 
 /** Reads code this app wrote itself, where anything unreadable is a bug. */
